@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -66,12 +66,19 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
   const [showSubmitConfirm, setShowSubmitConfirm] = useState(false);
   const [reviewFilter, setReviewFilter] = useState<'all' | 'wrong'>('all');
   const [retryIds, setRetryIds] = useState<string[] | null>(null);
-  const [practiceNoTimer, setPracticeNoTimer] = useState(false);
+  const [practiceNoTimer, setPracticeNoTimer] = useState(
+    existingAttempt?.practiceNoTimer ?? false
+  );
+  const previousPracticeMode = useRef(practiceNoTimer);
 
   const totalSeconds = exam.durationMinutes * 60;
   const [secondsLeft, setSecondsLeft] = useState<number>(() => {
     if (existingAttempt && existingAttempt.status === 'in-progress') {
-      return Math.max(60, totalSeconds - existingAttempt.timeSpentSeconds);
+      const savedAt = Date.parse(existingAttempt.updatedAt);
+      const elapsedSinceSave = !existingAttempt.practiceNoTimer && Number.isFinite(savedAt)
+        ? Math.max(0, Math.floor((Date.now() - savedAt) / 1000))
+        : 0;
+      return Math.max(0, totalSeconds - existingAttempt.timeSpentSeconds - elapsedSinceSave);
     }
     return totalSeconds;
   });
@@ -107,12 +114,16 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [secondsLeft, mode, practiceNoTimer]);
 
-  // Persist in-progress answers
+  // Persist answers on change and checkpoint elapsed time every 15 seconds.
   useEffect(() => {
-    if (mode !== 'taking' || retryIds) return;
+    if (mode !== 'taking' || retryIds || secondsLeft === 0) return;
+    const practiceModeChanged = previousPracticeMode.current !== practiceNoTimer;
+    previousPracticeMode.current = practiceNoTimer;
+    const hasAnswersOrFlags = Object.keys(answers).length > 0 || flaggedIds.length > 0;
+    const isTimeCheckpoint = !practiceNoTimer && (secondsLeft === totalSeconds || secondsLeft % 15 === 0);
+    if (!hasAnswersOrFlags && !isTimeCheckpoint && !practiceModeChanged) return;
+
     const timeSpent = Math.max(0, totalSeconds - secondsLeft);
-    const hasAny = Object.keys(answers).length > 0;
-    if (!hasAny) return;
     onSaveAttempt({
       examId: exam.id,
       status: 'in-progress',
@@ -123,10 +134,11 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
       correctCount: 0,
       totalAutoCount: exam.questions.filter((q) => q.type !== 'essay').length,
       timeSpentSeconds: timeSpent,
+      practiceNoTimer,
       updatedAt: new Date().toISOString(),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [answers, flaggedIds]);
+  }, [answers, flaggedIds, secondsLeft, mode, retryIds, practiceNoTimer]);
 
   const formatTime = (sec: number) => {
     const m = Math.floor(sec / 60);
@@ -162,6 +174,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
       flaggedIds,
       ...res,
       timeSpentSeconds: timeSpent,
+      practiceNoTimer,
       updatedAt: new Date().toISOString(),
     });
     setShowSubmitConfirm(false);
@@ -176,6 +189,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
     setFlaggedIds([]);
     setRetryIds(null);
     setSecondsLeft(totalSeconds);
+    setPracticeNoTimer(false);
     setCurrentIndex(0);
     setReviewFilter('all');
     setMode('taking');

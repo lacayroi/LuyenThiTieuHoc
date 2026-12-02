@@ -106,6 +106,7 @@ export interface ExamAttempt {
   correctCount: number;
   totalAutoCount: number;
   timeSpentSeconds: number;
+  practiceNoTimer?: boolean;
   updatedAt: string;
 }
 
