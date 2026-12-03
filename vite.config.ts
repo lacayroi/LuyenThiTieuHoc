@@ -4,4 +4,6 @@ import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // Relative asset paths so the built app also works from file:// inside Electron.
+  base: './',
 });
