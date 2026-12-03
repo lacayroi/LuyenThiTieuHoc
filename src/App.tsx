@@ -2,17 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   Award,
   BookOpenCheck,
-  CalendarClock,
   CheckCircle2,
   ChevronRight,
   GraduationCap,
-  MapPin,
-  Play,
   Search,
   SlidersHorizontal,
   Sparkles,
 } from 'lucide-react';
-import { ALL_EXAMS, getExamById } from './data/examRegistry';
+import { ALL_EXAMS } from './data/examRegistry';
 import type {
   ExamAttempt,
   ExamPaper,
@@ -26,6 +23,7 @@ import { ExamCard } from './components/ExamCard';
 import { DocumentViewer } from './components/DocumentViewer';
 import { ProfileModal } from './components/ProfileModal';
 import { ExamRunner } from './components/ExamRunner';
+import { MockExamHub } from './components/MockExamHub';
 
 const STORAGE_PROFILE_KEY = 'timo_edu_profile_v1';
 const STORAGE_ATTEMPTS_KEY = 'timo_edu_attempts_v1';
@@ -171,7 +169,7 @@ export function App() {
 
   const stats = useMemo(() => {
     const totalQuestions = ALL_EXAMS.reduce((sum, e) => sum + e.questions.length, 0);
-    const completedCount = Object.values(attempts).filter((a) => a.status === 'completed').length;
+    const completedCount = ALL_EXAMS.filter((e) => attempts[e.id]?.status === 'completed').length;
     return {
       totalExams: ALL_EXAMS.length,
       totalQuestions,
@@ -277,67 +275,7 @@ export function App() {
           <DocumentViewer />
         ) : (
           <>
-            {/* Dedicated TIMO 2026-2027 National Round Simulation Card */}
-            <section className="bg-gradient-to-br from-amber-50 via-white to-sky-50 rounded-3xl p-4 sm:p-5 shadow-xs border-2 border-amber-200/90 space-y-3.5">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[11px] font-extrabold border border-amber-300">
-                    <Award className="w-3.5 h-3.5 text-amber-600" />
-                    THI MÔ PHỎNG VÒNG QUỐC GIA TIMO 2026–2027 • KHỐI 2
-                  </div>
-                  <h2 className="font-extrabold text-base sm:text-lg text-slate-800">
-                    Thí sinh: Vũ Đức Gia Khang • SBD: <span className="text-sky-700">T907057</span>
-                  </h2>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
-                    <span className="inline-flex items-center gap-1 font-semibold">
-                      <CalendarClock className="w-3.5 h-3.5 text-emerald-600" />
-                      Chủ Nhật 06/12/2026 (13h30 có mặt • 14h30–16h00 thi 90 phút)
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <MapPin className="w-3.5 h-3.5 text-rose-500" />
-                      Phòng 14 • Hệ Thống GD Alpha (Geleximco, Lê Trọng Tấn, Tây Mỗ, HN)
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap gap-2 shrink-0">
-                  {(['timo-vn-nat-p2-01', 'timo-vn-nat-p2-02'] as const).map((simId, idx) => {
-                    const simExam = getExamById(simId);
-                    if (!simExam) return null;
-                    const simAttempt = attempts[simId];
-                    return (
-                      <button
-                        key={simId}
-                        type="button"
-                        onClick={() => setActiveExam(simExam)}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition cursor-pointer"
-                      >
-                        <Play className="w-3.5 h-3.5 fill-current" />
-                        <span>
-                          Thi Đề Chuẩn 0{idx + 1}
-                          {simAttempt?.status === 'completed'
-                            ? ` (${simAttempt.score}/100đ)`
-                            : ' (25 câu)'}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-amber-200/70 text-[11px] sm:text-xs text-slate-700">
-                <div className="bg-white/80 rounded-xl p-2.5 border border-amber-100">
-                  <strong className="text-amber-900 block mb-0.5">Quy chế điền Phiếu trả lời (Fermat):</strong>
-                  • 25 câu điền đáp án (5 phần × 5 câu), 4đ/câu, sai không trừ điểm.<br />
-                  • Số chỉ ghi số (không ghi đơn vị); Thứ/Tháng/Chẵn-Lẻ viết tiếng Anh đầy đủ (Monday, even...); Điền dấu phải viết cả phép tính.
-                </div>
-                <div className="bg-white/80 rounded-xl p-2.5 border border-sky-100">
-                  <strong className="text-sky-900 block mb-0.5">Chuẩn bị ngày thi 06/12/2026:</strong>
-                  • Mang: Bản in Thẻ dự thi, bút bi/mực/chì, thước kẻ, compa, tẩy.<br />
-                  • Tuyệt đối KHÔNG mang điện thoại, máy tính cầm tay (Casio/Vinacal).
-                </div>
-              </div>
-            </section>
+            <MockExamHub profile={profile} attempts={attempts} onStart={setActiveExam} />
 
             {/* Filter Controls Card */}
             <section className="bg-white rounded-2xl p-4 shadow-xs border border-slate-100 space-y-3.5">

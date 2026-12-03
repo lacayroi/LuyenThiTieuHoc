@@ -1,4 +1,5 @@
-import type { ExamPaper, Question } from '../types/exam';
+import type { ExamPaper, Grade, Question } from '../types/exam';
+import { buildMockExam, parseMockExamId } from './mockExamBuilder';
 import { MOET_MATH_23 } from './exams/moetMath23';
 import { MOET_MATH_45 } from './exams/moetMath45';
 import { MOET_MATH_EXTRA } from './exams/moetMathExtra';
@@ -99,5 +100,13 @@ export function getAnswerRuleWarning(
 }
 
 export function getExamById(id: string): ExamPaper | undefined {
-  return ALL_EXAMS.find((e) => e.id === id);
+  const found = ALL_EXAMS.find((e) => e.id === id);
+  if (found) return found;
+  const gen = parseMockExamId(id);
+  return gen ? generateMockExam(gen.grade, gen.seed) ?? undefined : undefined;
+}
+
+/** Random-but-reproducible National-Round style paper for a grade (see mockExamBuilder). */
+export function generateMockExam(grade: Grade, seed: number): ExamPaper | null {
+  return buildMockExam(grade, seed, ALL_EXAMS);
 }
