@@ -145,4 +145,57 @@ export const STUDY_DOCUMENTS: StudyDocument[] = [
       },
     ],
   },
+  {
+    id: 'doc-english-primary',
+    title: 'Sổ tay Tiếng Anh tiểu học: Từ vựng & Mẫu câu trọng tâm lớp 2–5',
+    category: 'english-vocab',
+    gradeScope: 'Lớp 2 – 5',
+    badge: 'Tiếng Anh',
+    summary:
+      'Từ vựng theo chủ đề và các mẫu câu hỏi – đáp hay gặp trong đề kiểm tra cuối kỳ Tiếng Anh tiểu học (chương trình GDPT 2018).',
+    sections: [
+      {
+        heading: '1. Từ vựng theo chủ đề',
+        table: {
+          headers: ['Chủ đề', 'Từ vựng', 'Lớp'],
+          rows: [
+            ['Colours (màu sắc)', 'red, blue, yellow, green, black, white, pink, orange', '2 – 3'],
+            ['Family (gia đình)', 'father, mother, brother, sister, grandfather, grandmother', '2 – 3'],
+            ['School things (đồ dùng)', 'pen, pencil, ruler, rubber, book, school bag, pencil case', '3'],
+            ['Jobs (nghề nghiệp)', 'teacher, doctor, nurse, farmer, driver, pilot, worker', '3 – 5'],
+            ['Days & Months', 'Monday … Sunday; January … December (viết hoa chữ cái đầu)', '4'],
+            ['Weather & Seasons', 'sunny, rainy, windy, cloudy, hot, cold; spring, summer, autumn, winter', '4 – 5'],
+            ['Health (sức khỏe)', 'headache, toothache, fever, cold; dentist, doctor', '5'],
+          ],
+        },
+      },
+      {
+        heading: '2. Mẫu câu hỏi – đáp thường gặp',
+        table: {
+          headers: ['Câu hỏi', 'Câu trả lời mẫu', 'Ý nghĩa'],
+          rows: [
+            ["What's your name?", 'My name is Mai.', 'Hỏi tên'],
+            ['How old are you?', "I'm eight years old.", 'Hỏi tuổi'],
+            ['Where are you from?', "I'm from Viet Nam.", 'Hỏi quê quán / quốc gia'],
+            ['Can you swim?', "Yes, I can. / No, I can't.", 'Hỏi khả năng'],
+            ["When's your birthday?", "It's on the fifth of May.", 'Hỏi ngày sinh nhật'],
+            ['What would you like to be?', "I'd like to be a doctor.", 'Hỏi ước mơ nghề nghiệp'],
+            ["What's the matter with you?", 'I have a headache.', 'Hỏi tình trạng sức khỏe'],
+            ['What did you do last weekend?', 'I visited my grandparents.', 'Hỏi việc đã làm (quá khứ)'],
+          ],
+        },
+      },
+      {
+        heading: '3. Mẹo ngữ pháp nhỏ',
+        bullets: [
+          'He / She / It + động từ thêm -s/-es ở hiện tại đơn: She goes, He watches.',
+          'Đang làm gì: am / is / are + V-ing → I am reading.',
+          'Quá khứ: thêm -ed (play → played) hoặc học thuộc động từ bất quy tắc (go → went, see → saw, buy → bought).',
+          'So sánh hơn với tính từ ngắn: thêm -er (tall → taller, big → bigger).',
+          "Lời khuyên: You should / shouldn't + động từ nguyên mẫu.",
+          'Câu nghe: bấm nghe 2 lần — lần 1 nắm ý chính, lần 2 chú ý tên riêng, con số.',
+        ],
+      },
+    ],
+  },
 ];

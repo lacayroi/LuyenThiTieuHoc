@@ -7,9 +7,84 @@
     color: #1e293b;
   }
 
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  button, a, input, textarea {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
   h1, h2, h3, .font-display {
     font-family: 'Nunito', 'Be Vietnam Pro', system-ui, sans-serif;
   }
+}
+
+/* Soft playful background with dotted pattern */
+.kid-bg {
+  background-color: #f3f8ff;
+  background-image:
+    radial-gradient(circle at 1px 1px, rgba(14, 165, 233, 0.12) 1.5px, transparent 0),
+    linear-gradient(180deg, #e0f2fe 0%, #f5f3ff 45%, #fefce8 100%);
+  background-size: 22px 22px, 100% 100%;
+}
+
+/* iPhone / iPad notch & home-indicator safe areas (app opened from Home Screen) */
+.pt-safe { padding-top: env(safe-area-inset-top); }
+.pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+
+@keyframes pop {
+  0% { transform: scale(0.85); opacity: 0; }
+  60% { transform: scale(1.04); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.animate-pop { animation: pop 0.35s ease-out both; }
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-5px); }
+  40%, 80% { transform: translateX(5px); }
+}
+.animate-shake { animation: shake 0.4s ease-in-out; }
+
+@keyframes bounce-slow {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+.animate-bounce-slow { animation: bounce-slow 1.6s ease-in-out infinite; }
+
+@keyframes star-in {
+  0% { transform: scale(0) rotate(-90deg); opacity: 0; }
+  70% { transform: scale(1.35) rotate(10deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0); opacity: 1; }
+}
+.animate-star { display: inline-block; animation: star-in 0.5s ease-out both; }
+
+@keyframes float {
+  0%, 100% { transform: translateY(0) rotate(-4deg); }
+  50% { transform: translateY(-8px) rotate(4deg); }
+}
+.animate-float { display: inline-block; animation: float 3s ease-in-out infinite; }
+
+@keyframes confetti-fall {
+  0% { transform: translateY(-10vh) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(110vh) rotate(720deg); opacity: 0.7; }
+}
+.confetti-piece {
+  position: absolute;
+  top: 0;
+  pointer-events: none;
+  animation-name: confetti-fall;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pop, .animate-shake, .animate-bounce-slow, .animate-star, .animate-float, .confetti-piece {
+    animation: none !important;
+  }
+  .confetti-piece { display: none; }
 }
 
 /* Custom subtle scrollbars */
@@ -30,3 +105,6 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
 }
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

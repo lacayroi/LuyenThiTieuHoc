@@ -9,6 +9,8 @@ import { TIMO_EXAMS } from './exams/timoMath';
 import { TIMO_NATIONAL_P2 } from './exams/timoNationalP2';
 import { TIMO_NATIONAL_345 } from './exams/timoNational345';
 import { ARCHIMEDES_EXAMS } from './exams/archimedesMath';
+import { ENGLISH_EXAMS } from './exams/englishPrimary';
+import { buildQuickPractice, parseQuickId, type QuickSubject } from './quickPracticeBuilder';
 
 export const ALL_EXAMS: ExamPaper[] = [
   ...TIMO_NATIONAL_P2,
@@ -18,6 +20,7 @@ export const ALL_EXAMS: ExamPaper[] = [
   ...MOET_MATH_EXTRA,
   ...MOET_VIETNAMESE_23,
   ...MOET_VIETNAMESE_45,
+  ...ENGLISH_EXAMS,
   ...TIMO_EXAMS,
   ...ARCHIMEDES_EXAMS,
 ];
@@ -103,7 +106,15 @@ export function getExamById(id: string): ExamPaper | undefined {
   const found = ALL_EXAMS.find((e) => e.id === id);
   if (found) return found;
   const gen = parseMockExamId(id);
-  return gen ? generateMockExam(gen.grade, gen.seed) ?? undefined : undefined;
+  if (gen) return generateMockExam(gen.grade, gen.seed) ?? undefined;
+  const quick = parseQuickId(id);
+  if (quick) return generateQuickPractice(quick.subject, quick.grade, quick.seed) ?? undefined;
+  return undefined;
+}
+
+/** 10-question drill (Toán sinh số / Tiếng Anh rút từ ngân hàng), reproducible from its seed. */
+export function generateQuickPractice(subject: QuickSubject, grade: Grade, seed: number): ExamPaper | null {
+  return buildQuickPractice(subject, grade, seed, ALL_EXAMS);
 }
 
 /** Random-but-reproducible National-Round style paper for a grade (see mockExamBuilder). */

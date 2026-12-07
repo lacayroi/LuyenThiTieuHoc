@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BookMarked, ChevronDown, ChevronUp, FileSpreadsheet, Globe, Lightbulb } from 'lucide-react';
+import { BookMarked, ChevronDown, ChevronUp, FileSpreadsheet, Globe, Languages, Lightbulb } from 'lucide-react';
 import { STUDY_DOCUMENTS } from '../data/documents';
 import type { StudyDocument } from '../types/exam';
 
@@ -20,6 +20,8 @@ export const DocumentViewer: React.FC = () => {
         return <Globe className="w-5 h-5 text-sky-600" />;
       case 'archimedes-tips':
         return <Lightbulb className="w-5 h-5 text-violet-600" />;
+      case 'english-vocab':
+        return <Languages className="w-5 h-5 text-fuchsia-600" />;
     }
   };
 
@@ -32,6 +34,7 @@ export const DocumentViewer: React.FC = () => {
           { key: 'textbook-guide', label: '3 Bộ sách SGK' },
           { key: 'timo-vocab', label: 'Từ vựng Toán TIMO' },
           { key: 'archimedes-tips', label: 'Công thức Tư duy' },
+          { key: 'english-vocab', label: 'Tiếng Anh' },
         ].map((item) => (
           <button
             key={item.key}

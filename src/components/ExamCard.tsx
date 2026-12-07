@@ -1,7 +1,8 @@
 import React from 'react';
-import { BookOpen, Calculator, FileText, Globe2, Sparkles } from 'lucide-react';
-import type { ExamAttempt, ExamPaper } from '../types/exam';
+import { Play } from 'lucide-react';
+import type { ExamAttempt, ExamPaper, ExamTrack } from '../types/exam';
 import { TERM_LABELS, TEXTBOOK_LABELS } from '../types/exam';
+import { percentOf, scoreDisplay, starsFor } from '../utils/score';
 
 interface ExamCardProps {
   exam: ExamPaper;
@@ -9,40 +10,33 @@ interface ExamCardProps {
   onStart: (exam: ExamPaper) => void;
 }
 
-export const ExamCard: React.FC<ExamCardProps> = ({ exam, attempt, onStart }) => {
-  const renderIcon = () => {
-    switch (exam.track) {
-      case 'moet-math':
-        return (
-          <div className="w-11 h-11 rounded-xl bg-orange-50 border border-orange-100 flex items-center justify-center shrink-0 text-orange-500">
-            <FileText className="w-5 h-5" />
-          </div>
-        );
-      case 'moet-vietnamese':
-        return (
-          <div className="w-11 h-11 rounded-xl bg-rose-50 border border-rose-100 flex items-center justify-center shrink-0 text-rose-500">
-            <BookOpen className="w-5 h-5" />
-          </div>
-        );
-      case 'timo':
-        return (
-          <div className="w-11 h-11 rounded-xl bg-sky-50 border border-sky-100 flex items-center justify-center shrink-0 text-sky-600">
-            <Globe2 className="w-5 h-5" />
-          </div>
-        );
-      case 'archimedes':
-        return (
-          <div className="w-11 h-11 rounded-xl bg-violet-50 border border-violet-100 flex items-center justify-center shrink-0 text-violet-600">
-            {exam.grade >= 4 ? <Calculator className="w-5 h-5" /> : <Sparkles className="w-5 h-5" />}
-          </div>
-        );
-    }
-  };
+export const TRACK_STYLE: Record<ExamTrack, { emoji: string; bubble: string; ring: string }> = {
+  'moet-math': { emoji: '🔢', bubble: 'bg-orange-100', ring: 'hover:border-orange-300' },
+  'moet-vietnamese': { emoji: '📖', bubble: 'bg-rose-100', ring: 'hover:border-rose-300' },
+  english: { emoji: '🔤', bubble: 'bg-fuchsia-100', ring: 'hover:border-fuchsia-300' },
+  timo: { emoji: '🌏', bubble: 'bg-sky-100', ring: 'hover:border-sky-300' },
+  archimedes: { emoji: '🧠', bubble: 'bg-violet-100', ring: 'hover:border-violet-300' },
+};
 
-  const renderStatusPill = () => {
+export function Stars({ count, className = '' }: { count: number; className?: string }) {
+  return (
+    <span className={`whitespace-nowrap ${className}`} aria-label={`${count} sao`}>
+      {[0, 1, 2].map((i) => (
+        <span key={i} className={i < count ? '' : 'opacity-20 grayscale'}>
+          ⭐
+        </span>
+      ))}
+    </span>
+  );
+}
+
+export const ExamCard: React.FC<ExamCardProps> = ({ exam, attempt, onStart }) => {
+  const style = TRACK_STYLE[exam.track];
+
+  const renderStatus = () => {
     if (!attempt) {
       return (
-        <span className="px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 whitespace-nowrap">
+        <span className="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-500 whitespace-nowrap">
           Chưa làm
         </span>
       );
@@ -50,78 +44,85 @@ export const ExamCard: React.FC<ExamCardProps> = ({ exam, attempt, onStart }) =>
     if (attempt.status === 'in-progress') {
       const answeredCount = Object.values(attempt.answers).filter((v) => v.trim() !== '').length;
       return (
-        <span className="px-3 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 whitespace-nowrap">
-          Đang làm ({answeredCount}/{exam.questions.length})
+        <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 whitespace-nowrap">
+          ✏️ Đang làm {answeredCount}/{exam.questions.length}
         </span>
       );
     }
-
-    const scoreDisplay =
-      exam.track === 'timo' || exam.track === 'archimedes'
-        ? `${attempt.score}/${attempt.maxAutoScore}đ`
-        : `${Math.round((attempt.score / Math.max(1, attempt.maxAutoScore)) * 10 * 10) / 10}đ`;
-
+    const pct = percentOf(attempt.score, attempt.maxAutoScore);
     return (
-      <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700 whitespace-nowrap">
-        Đã làm • {scoreDisplay}
+      <span className="flex sm:flex-col items-center sm:items-end gap-1.5 sm:gap-0.5">
+        <Stars count={starsFor(pct)} className="text-sm" />
+        <span className="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-700 whitespace-nowrap">
+          {scoreDisplay(exam, attempt)}
+        </span>
       </span>
     );
   };
+
+  const actionLabel =
+    attempt?.status === 'completed' ? 'Xem lại' : attempt ? 'Làm tiếp' : 'Làm bài';
 
   return (
     <button
       type="button"
       onClick={() => onStart(exam)}
-      className="w-full text-left bg-white hover:bg-emerald-50/30 border border-slate-100 hover:border-emerald-300 rounded-2xl p-4 shadow-xs hover:shadow-md transition-all duration-150 flex items-start justify-between gap-3 group cursor-pointer"
+      className={`w-full text-left bg-white border-2 border-white ${style.ring} rounded-3xl p-4 shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-150 flex flex-col sm:flex-row sm:items-center justify-between gap-3 group cursor-pointer`}
     >
       <div className="flex items-start gap-3.5 min-w-0">
-        {renderIcon()}
+        <div
+          className={`w-12 h-12 sm:w-14 sm:h-14 rounded-2xl ${style.bubble} flex items-center justify-center shrink-0 text-2xl sm:text-3xl group-hover:scale-110 transition-transform`}
+        >
+          {style.emoji}
+        </div>
         <div className="min-w-0">
-          <h3 className="font-bold text-[15px] text-slate-800 group-hover:text-emerald-700 transition-colors leading-snug">
+          <h3 className="font-display font-extrabold text-base text-slate-800 leading-snug">
             {exam.title}
           </h3>
           <p className="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="font-medium text-slate-600">
-              {exam.questions.length} câu • {exam.durationMinutes} phút
+            <span className="font-semibold text-slate-600">
+              📝 {exam.questions.length} câu • ⏱️ {exam.durationMinutes} phút
             </span>
             <span>•</span>
             <span>{TERM_LABELS[exam.term]}</span>
           </p>
           <div className="flex flex-wrap items-center gap-1.5 mt-2">
-            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-700">
+            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 text-slate-700">
               Lớp {exam.grade}
             </span>
-            {exam.textbooks?.map((tb) => (
-              <span
-                key={tb}
-                className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border ${TEXTBOOK_LABELS[tb].color}`}
-              >
-                {TEXTBOOK_LABELS[tb].short}
+            {exam.track !== 'english' &&
+              exam.textbooks?.map((tb) => (
+                <span
+                  key={tb}
+                  className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border ${TEXTBOOK_LABELS[tb].color}`}
+                >
+                  {TEXTBOOK_LABELS[tb].short}
+                </span>
+              ))}
+            {exam.track === 'english' && exam.questions.some((q) => q.audioText) && (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-fuchsia-100 text-fuchsia-800 border border-fuchsia-200">
+                🎧 Có bài nghe
               </span>
-            ))}
+            )}
             {exam.isNationalSimulation && (
               <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">
                 Vòng Quốc gia • 25 câu
               </span>
             )}
-            {exam.isBilingual && (
+            {exam.isBilingual && exam.track !== 'english' && (
               <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-sky-100 text-sky-800 border border-sky-200">
                 Song ngữ Anh - Việt
-              </span>
-            )}
-            {exam.track === 'archimedes' && (
-              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-violet-100 text-violet-800 border border-violet-200">
-                Tư duy nâng cao
               </span>
             )}
           </div>
         </div>
       </div>
 
-      <div className="shrink-0 flex flex-col items-end gap-2">
-        {renderStatusPill()}
-        <span className="text-xs font-semibold text-emerald-600 opacity-0 group-hover:opacity-100 transition-opacity">
-          {attempt?.status === 'completed' ? 'Xem lại / Thi lại →' : 'Làm bài →'}
+      <div className="shrink-0 flex sm:flex-col items-center sm:items-end justify-between gap-2 pt-3 sm:pt-0 border-t sm:border-0 border-slate-100">
+        {renderStatus()}
+        <span className="inline-flex items-center gap-1 px-4 py-2 sm:px-3 sm:py-1.5 rounded-xl text-sm sm:text-xs font-extrabold bg-emerald-500 group-hover:bg-emerald-600 text-white shadow-sm">
+          <Play className="w-3 h-3 fill-current" />
+          {actionLabel}
         </span>
       </div>
     </button>

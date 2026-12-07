@@ -2,7 +2,7 @@ export type Grade = 2 | 3 | 4 | 5;
 
 export type TextbookSeries = 'kntt' | 'ctst' | 'cd';
 
-export type ExamTrack = 'moet-math' | 'moet-vietnamese' | 'timo' | 'archimedes';
+export type ExamTrack = 'moet-math' | 'moet-vietnamese' | 'english' | 'timo' | 'archimedes';
 
 export type ExamTerm = 'gk1' | 'hk1' | 'gk2' | 'hk2' | 'heat' | 'final' | 'practice';
 
@@ -41,6 +41,8 @@ export interface Question {
   promptVi?: string;
   passageTitle?: string;
   passage?: string;
+  /** English listening: text read aloud by the browser's speech engine (en-US) */
+  audioText?: string;
   options?: string[];
   optionsVi?: string[];
   /** For mcq: '0' | '1' | '2' | '3'. For fill: canonical answer string. For essay: self-check key */
@@ -76,13 +78,15 @@ export interface ExamPaper {
   curriculumNote: string;
   isBilingual?: boolean;
   isNationalSimulation?: boolean;
+  /** Auto-generated 10-question drill; answers are checked right after each question */
+  isQuickPractice?: boolean;
   questions: Question[];
 }
 
 export interface StudyDocument {
   id: string;
   title: string;
-  category: 'matrix' | 'textbook-guide' | 'timo-vocab' | 'archimedes-tips';
+  category: 'matrix' | 'textbook-guide' | 'timo-vocab' | 'archimedes-tips' | 'english-vocab';
   gradeScope: string;
   summary: string;
   badge: string;
@@ -147,6 +151,7 @@ export const TERM_LABELS: Record<ExamTerm, string> = {
 export const TRACK_LABELS: Record<ExamTrack, string> = {
   'moet-math': 'Toán • Bộ GD&ĐT',
   'moet-vietnamese': 'Tiếng Việt (Ngữ văn) • Bộ GD&ĐT',
+  english: 'Tiếng Anh • Bộ GD&ĐT',
   timo: 'Toán TIMO (Tiếng Anh)',
   archimedes: 'Toán Tư Duy Archimedes',
 };
