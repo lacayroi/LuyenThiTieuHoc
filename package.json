@@ -31,7 +31,7 @@
     "vite-plugin-pwa": "^2.0.0"
   },
   "description": "Luyện thi Tiểu học: Toán, Tiếng Việt, TIMO, Archimedes",
-  "author": "Luyen Thi Tieu Hoc",
+  "author": "Vu Duc Thuan",
   "main": "electron/main.cjs",
   "build": {
     "appId": "vn.luyenthitieuhoc.app",
@@ -55,5 +55,14 @@
       "allowToChangeInstallationDirectory": true,
       "artifactName": "LuyenThiTieuHoc-Setup-${version}.${ext}"
     }
+  },
+  "license": "MIT",
+  "homepage": "https://lacayroi.github.io/LuyenThiTieuHoc/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lacayroi/LuyenThiTieuHoc.git"
+  },
+  "bugs": {
+    "url": "https://github.com/lacayroi/LuyenThiTieuHoc/issues"
   }
 }

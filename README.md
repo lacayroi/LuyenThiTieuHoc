@@ -1,5 +1,10 @@
 # Luyện Thi Tiểu Học
 
+[![Deploy](https://github.com/lacayroi/LuyenThiTieuHoc/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/lacayroi/LuyenThiTieuHoc/actions/workflows/deploy-pages.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+> **English:** An offline-capable exam practice app for Vietnamese primary school students (grades 2–5), covering Math, Vietnamese, English and TIMO-style mock exams. Built with React, TypeScript, Vite and Electron.
+
 Ứng dụng luyện thi cho học sinh tiểu học (lớp 2–5): đề Toán, Tiếng Việt và Tiếng Anh theo chương trình Bộ GD&ĐT (3 bộ sách), Toán TIMO song ngữ Anh–Việt, Toán tư duy Archimedes, kèm tài liệu ôn tập.
 
 ## Tính năng
@@ -88,3 +93,11 @@ src/pwa.ts, vite.config.ts     cấu hình app cài được + chạy offline (P
 public/icons/                  biểu tượng app
 .github/workflows/             build .exe và đưa web lên GitHub Pages
 ```
+
+## Đóng góp
+
+Xem [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Giấy phép
+
+Mã nguồn phát hành theo [giấy phép MIT](LICENSE). Tên TIMO và các đề gốc của kỳ thi thuộc về Ban tổ chức TIMO; nội dung ở các trang được liên kết thuộc về chủ sở hữu tương ứng. Đây là dự án độc lập, không liên kết với các đơn vị này.
