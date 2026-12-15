@@ -55,6 +55,8 @@ export interface Question {
   termsGlossary?: string;
   explanation: string;
   explanationVi?: string;
+  /** Step-by-step Socratic hints, opened one at a time before answering */
+  hints?: string[];
   points: number;
   level: CognitiveLevel;
   topicTag: string;

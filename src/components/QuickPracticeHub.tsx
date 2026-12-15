@@ -18,14 +18,14 @@ const SUBJECTS: { key: QuickSubject; emoji: string; title: string; desc: string;
     emoji: '🔢',
     title: 'Toán',
     desc: 'Tính nhẩm, đặt tính, toán có lời văn — mỗi lần một đề mới!',
-    gradient: 'from-orange-400 to-amber-400',
+    gradient: 'btn3d-sun',
   },
   {
     key: 'en',
     emoji: '🔤',
     title: 'Tiếng Anh',
     desc: 'Nghe, từ vựng, ngữ pháp, đọc hiểu — trộn ngẫu nhiên.',
-    gradient: 'from-fuchsia-500 to-violet-500',
+    gradient: 'btn3d-sky',
   },
 ];
 
@@ -62,11 +62,11 @@ export function QuickPracticeHub({ defaultGrade, attempts, onStart }: QuickPract
 
   return (
     <div className="space-y-4">
-      <section className="bg-white rounded-3xl p-5 shadow-sm border-2 border-yellow-200">
+      <section className="sheet p-5">
         <div className="flex items-center gap-3">
-          <div className="w-12 h-12 shrink-0 rounded-2xl bg-yellow-300 flex items-center justify-center"><span className="text-2xl leading-none animate-float">⚡</span></div>
+          <div className="w-12 h-12 shrink-0 rounded-xl bg-sun flex items-center justify-center -rotate-6"><span className="text-2xl leading-none">⚡</span></div>
           <div>
-            <h2 className="font-display font-black text-xl text-slate-800">Luyện nhanh 10 câu</h2>
+            <h2 className="font-display font-extrabold text-xl text-slate-800">Luyện nhanh 10 câu</h2>
             <p className="text-sm text-slate-500">Chọn đáp án là biết ngay đúng hay sai. Luyện bao nhiêu đề cũng được!</p>
           </div>
         </div>
@@ -77,9 +77,9 @@ export function QuickPracticeHub({ defaultGrade, attempts, onStart }: QuickPract
               key={g}
               type="button"
               onClick={() => setGrade(g)}
-              className={`w-16 h-12 rounded-2xl font-display font-black text-base border-2 transition cursor-pointer ${
+              className={`w-16 h-12 rounded-2xl font-display font-extrabold text-base border-2 transition cursor-pointer ${
                 grade === g
-                  ? 'bg-yellow-400 border-yellow-500 text-yellow-950 shadow-md scale-105'
+                  ? 'bg-pen border-pen-dark text-white shadow-[0_3px_0_0_var(--color-pen-dark)]'
                   : 'bg-white border-slate-200 text-slate-600 hover:border-yellow-300'
               }`}
             >
@@ -94,12 +94,12 @@ export function QuickPracticeHub({ defaultGrade, attempts, onStart }: QuickPract
               key={s.key}
               type="button"
               onClick={() => start(s.key)}
-              className={`text-left rounded-3xl p-5 bg-gradient-to-br ${s.gradient} text-white shadow-md hover:shadow-xl hover:-translate-y-1 active:scale-[0.98] transition cursor-pointer`}
+              className={`btn3d ${s.gradient} text-left p-5`}
             >
               <div className="text-4xl">{s.emoji}</div>
-              <div className="font-display font-black text-2xl mt-1">{s.title} lớp {grade}</div>
-              <p className="text-sm text-white/90 mt-1">{s.desc}</p>
-              <span className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/25 font-extrabold text-sm">
+              <div className="font-display font-extrabold text-2xl mt-1">{s.title} lớp {grade}</div>
+              <p className="text-sm opacity-90 mt-1">{s.desc}</p>
+              <span className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/30 font-display font-bold text-sm">
                 <Zap className="w-4 h-4" /> Bắt đầu luyện
               </span>
             </button>
@@ -108,7 +108,7 @@ export function QuickPracticeHub({ defaultGrade, attempts, onStart }: QuickPract
       </section>
 
       {recent.length > 0 && (
-        <section className="bg-white rounded-3xl p-5 shadow-sm border border-slate-100">
+        <section className="sheet p-5 ">
           <h3 className="font-display font-extrabold text-base text-slate-800 mb-3">
             📜 Các đề luyện nhanh gần đây • Lớp {grade}
           </h3>

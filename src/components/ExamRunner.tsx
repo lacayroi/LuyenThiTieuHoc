@@ -24,13 +24,14 @@ import { getAnswerRuleWarning, isQuestionCorrect } from '../data/examRegistry';
 import { DiagramRenderer } from './DiagramRenderer';
 import { Celebration } from './Celebration';
 import { cheerFor, percentOf, scale10, speakEnglish, starsFor, usesRawPoints } from '../utils/score';
+import { playDing, playOops } from '../utils/sound';
 
 function ListenButton({ text, big = false }: { text: string; big?: boolean }) {
   return (
     <button
       type="button"
       onClick={() => speakEnglish(text)}
-      className={`inline-flex items-center gap-2 rounded-2xl font-extrabold text-white bg-gradient-to-r from-fuchsia-500 to-violet-500 hover:from-fuchsia-600 hover:to-violet-600 shadow-md active:scale-95 transition cursor-pointer ${
+      className={`btn3d btn3d-sky inline-flex items-center gap-2 font-display font-bold ${
         big ? 'px-5 py-3 text-base' : 'px-3 py-1.5 text-xs'
       }`}
       title="Bấm để nghe (có thể nghe nhiều lần)"
@@ -48,25 +49,6 @@ interface ExamRunnerProps {
   onExit: () => void;
   /** Quick practice: start a brand-new generated paper of the same kind */
   onNextQuick?: () => void;
-}
-
-/** Short "ding" for a right answer, synthesized so no audio file is needed. */
-function playDing() {
-  try {
-    const ctx = new AudioContext();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.frequency.setValueAtTime(880, ctx.currentTime);
-    osc.frequency.setValueAtTime(1320, ctx.currentTime + 0.12);
-    gain.gain.setValueAtTime(0.08, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.35);
-    osc.onended = () => void ctx.close();
-  } catch {
-    // audio not available
-  }
 }
 
 const OPTION_COLORS = [
@@ -122,6 +104,8 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
   const [instantCheck, setInstantCheck] = useState(Boolean(exam.isQuickPractice));
   const [checkedIds, setCheckedIds] = useState<string[]>([]);
   const [showCelebration, setShowCelebration] = useState(false);
+  /** How many hints of each question the child has opened */
+  const [hintsShown, setHintsShown] = useState<Record<string, number>>({});
   const feedbackRef = useRef<HTMLDivElement>(null);
 
   // On small screens the right/wrong panel sits below the fold: bring it into view.
@@ -356,10 +340,10 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
 
         <main className="max-w-4xl mx-auto px-4 pt-6 space-y-5">
           {/* Score Hero Card */}
-          <section className="bg-white rounded-3xl p-6 shadow-xs border border-slate-100">
+          <section className="sheet p-6">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
               <div className="space-y-2">
-                <p className="font-display font-black text-2xl text-amber-600">{cheer.title}</p>
+                <p className="font-display font-extrabold text-2xl text-amber-600">{cheer.title}</p>
                 <h1 className="font-extrabold text-lg text-slate-800">{exam.title}</h1>
                 <p className="text-sm text-slate-600">{cheer.message}</p>
                 {exam.track === 'timo' && (
@@ -379,10 +363,10 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
                 )}
               </div>
 
-              <div className="flex items-center gap-4 shrink-0 bg-gradient-to-br from-amber-50 to-emerald-50 border-2 border-amber-200 rounded-3xl p-4">
+              <div className="flex items-center gap-4 shrink-0 bg-white border-2 border-pen/40 rounded-2xl p-4 -rotate-2 shadow-[0_3px_0_0_rgb(229_72_77/0.25)]">
                 <div className="text-4xl">{cheer.emoji}</div>
                 <div className="text-center">
-                  <div className="text-3xl font-black text-emerald-600">
+                  <div className="font-hand text-5xl leading-none text-pen">
                     {rawPoints ? `${results.score}/${results.maxAutoScore}` : `${scoreScale10}/10`}
                   </div>
                   <div className="text-lg leading-none mt-1" aria-label={`${stars} sao`}>
@@ -495,7 +479,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
 
           {/* Detailed Question Review List */}
           {displayedQuestions.length === 0 ? (
-            <div className="bg-white rounded-3xl p-8 text-center border border-slate-100">
+            <div className="sheet p-8 text-center">
               <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto mb-2" />
               <p className="font-bold text-slate-800">Tuyệt vời! Bé đã trả lời đúng tất cả các câu hỏi!</p>
             </div>
@@ -675,6 +659,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
     if (!currentAnswer.trim() || currentQuestion.type === 'essay') return;
     setCheckedIds((prev) => (prev.includes(currentQuestion.id) ? prev : [...prev, currentQuestion.id]));
     if (isQuestionCorrect(currentQuestion, currentAnswer)) playDing();
+    else playOops();
   };
 
   const chooseOption = (value: string) => {
@@ -683,6 +668,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
     if (instantCheck) {
       setCheckedIds((prev) => (prev.includes(currentQuestion.id) ? prev : [...prev, currentQuestion.id]));
       if (isQuestionCorrect(currentQuestion, value)) playDing();
+      else playOops();
     }
   };
 
@@ -792,7 +778,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
         <div className="max-w-4xl mx-auto px-4 pb-2">
           <div className="h-2.5 rounded-full bg-slate-100 overflow-hidden">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-sky-400 to-violet-400 transition-all duration-500"
+              className="h-full rounded-full bg-leaf transition-all duration-500"
               style={{ width: `${(answeredCount / Math.max(1, activeQuestions.length)) * 100}%` }}
             />
           </div>
@@ -859,7 +845,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
         )}
 
         {/* Active Question Card */}
-        <section className="bg-white rounded-3xl p-5 sm:p-7 shadow-xs border border-slate-100">
+        <section className="sheet p-5 sm:p-7">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div className="flex items-center gap-2">
               <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800">
@@ -916,6 +902,28 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
 
           {currentQuestion.diagram && <DiagramRenderer spec={currentQuestion.diagram} />}
 
+          {currentQuestion.hints && currentQuestion.hints.length > 0 && !isChecked && (
+            <div className="mt-4 space-y-2">
+              {currentQuestion.hints.slice(0, hintsShown[currentQuestion.id] ?? 0).map((h, i) => (
+                <div key={i} className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-sm text-amber-900 animate-pop">
+                  <span className="font-extrabold">💡 Gợi ý {i + 1}:</span> {h}
+                </div>
+              ))}
+              {(hintsShown[currentQuestion.id] ?? 0) < currentQuestion.hints.length && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setHintsShown((prev) => ({ ...prev, [currentQuestion.id]: (prev[currentQuestion.id] ?? 0) + 1 }))
+                  }
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-900 text-xs font-extrabold cursor-pointer"
+                >
+                  💡 {(hintsShown[currentQuestion.id] ?? 0) === 0 ? 'Con bí rồi? Xem gợi ý' : 'Thêm gợi ý nữa'} (
+                  {(hintsShown[currentQuestion.id] ?? 0) + 1}/{currentQuestion.hints.length})
+                </button>
+              )}
+            </div>
+          )}
+
           {/* MCQ Input */}
           {currentQuestion.type === 'mcq' && currentQuestion.options && (
             <div className="mt-5 space-y-2.5">
@@ -930,8 +938,8 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
                     ? 'bg-rose-50 border-rose-400 text-rose-900 animate-shake'
                     : 'bg-white border-slate-100 text-slate-400'
                   : selected
-                  ? 'bg-emerald-50 border-emerald-500 text-emerald-950 shadow-xs'
-                  : 'bg-white border-slate-200 hover:border-sky-300 hover:bg-sky-50/40 hover:-translate-y-0.5 text-slate-700';
+                  ? 'bg-[#e6ecfc] border-sky text-ink'
+                  : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700';
                 const badgeClass = isChecked
                   ? isRightOpt
                     ? 'bg-emerald-500 text-white'
@@ -939,7 +947,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
                     ? 'bg-rose-500 text-white'
                     : 'bg-slate-100 text-slate-400'
                   : selected
-                  ? 'bg-emerald-600 text-white'
+                  ? 'bg-sky text-white'
                   : OPTION_COLORS[idx % OPTION_COLORS.length];
                 return (
                   <button
@@ -947,7 +955,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
                     type="button"
                     disabled={isChecked}
                     onClick={() => chooseOption(String(idx))}
-                    className={`w-full text-left p-4 rounded-2xl border-2 transition flex items-start gap-3 cursor-pointer disabled:cursor-default ${optClass}`}
+                    className={`w-full text-left p-4 rounded-2xl border-2 border-b-[5px] active:border-b-2 active:translate-y-[3px] disabled:active:translate-y-0 disabled:active:border-b-[5px] transition-[transform,background-color] flex items-start gap-3 cursor-pointer disabled:cursor-default ${optClass}`}
                   >
                     <span
                       className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-extrabold shrink-0 ${badgeClass}`}
@@ -1053,7 +1061,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
                       type="button"
                       disabled={!currentAnswer.trim()}
                       onClick={checkCurrent}
-                      className="px-4 py-3 rounded-2xl bg-yellow-400 hover:bg-yellow-500 text-yellow-950 font-extrabold text-sm whitespace-nowrap disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                      className="btn3d btn3d-sun px-4 py-3 font-display font-bold text-sm whitespace-nowrap"
                     >
                       Kiểm tra ✓
                     </button>
@@ -1108,7 +1116,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
                 isCurrentCorrect ? 'bg-emerald-50 border-emerald-300' : 'bg-rose-50 border-rose-300'
               }`}
             >
-              <div className="flex items-center gap-2 font-display font-black text-lg">
+              <div className="flex items-center gap-2 font-display font-extrabold text-lg">
                 {isCurrentCorrect ? (
                   <span className="text-emerald-700">🎉 Chính xác! +{currentQuestion.points} điểm</span>
                 ) : (
@@ -1128,7 +1136,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
               <button
                 type="button"
                 onClick={goNext}
-                className="mt-3 inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-extrabold bg-sky-500 hover:bg-sky-600 text-white cursor-pointer"
+                className="btn3d btn3d-sky mt-3 inline-flex items-center gap-1.5 px-5 py-2.5 font-display font-bold"
               >
                 {isLast ? 'Xem kết quả' : 'Câu tiếp theo'}
                 <ArrowRight className="w-4 h-4" />
@@ -1139,13 +1147,13 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
       </main>
 
       {/* Bottom Sticky Action Bar */}
-      <footer className="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 pb-safe">
+      <footer className="fixed bottom-0 inset-x-0 z-30 bg-white border-t-2 border-line pb-safe">
         <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
           <button
             type="button"
             disabled={currentIndex === 0}
             onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
-            className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-3 sm:py-2.5 rounded-xl text-sm font-bold whitespace-nowrap border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+            className="btn3d btn3d-white inline-flex items-center gap-1.5 px-3 sm:px-4 py-2.5 font-display font-bold text-sm whitespace-nowrap"
           >
             <ArrowLeft className="w-4 h-4" />
             <span className="sm:hidden">Trước</span>
@@ -1155,7 +1163,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
           <button
             type="button"
             onClick={() => setShowSubmitConfirm(true)}
-            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-5 py-3 sm:py-2.5 rounded-xl text-sm font-extrabold whitespace-nowrap bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm cursor-pointer"
+            className="btn3d flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-6 py-2.5 font-display font-bold text-base whitespace-nowrap"
           >
             <Send className="w-4 h-4" />
             Nộp bài
@@ -1165,7 +1173,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
             type="button"
             disabled={currentIndex >= activeQuestions.length - 1}
             onClick={() => setCurrentIndex((i) => Math.min(activeQuestions.length - 1, i + 1))}
-            className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-3 sm:py-2.5 rounded-xl text-sm font-bold whitespace-nowrap border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+            className="btn3d btn3d-white inline-flex items-center gap-1.5 px-3 sm:px-4 py-2.5 font-display font-bold text-sm whitespace-nowrap"
           >
             <span className="sm:hidden">Sau</span>
             <span className="hidden sm:inline">Câu sau</span>
@@ -1177,7 +1185,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
       {/* Answer Sheet Modal (25 questions grouped by 5 sections) */}
       {showAnswerSheet && (
         <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-xl border border-slate-100 max-h-[85vh] overflow-y-auto">
+          <div className="sheet max-w-2xl w-full p-5 sm:p-6 max-h-[85vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h3 className="font-extrabold text-base sm:text-lg text-slate-800">
@@ -1240,7 +1248,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
       {/* TIMO Glossary Modal */}
       {showGlossary && (
         <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-5 shadow-xl border border-slate-100 max-h-[80vh] overflow-y-auto">
+          <div className="sheet max-w-md w-full p-5 max-h-[80vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-3">
               <h3 className="font-extrabold text-base text-slate-800">
                 Từ điển nhanh Toán Tiếng Anh TIMO
@@ -1268,7 +1276,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
       {/* Submit Confirm Modal */}
       {showSubmitConfirm && (
         <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-xl border border-slate-100">
+          <div className="sheet max-w-sm w-full p-6">
             <div className="flex items-center gap-2.5 text-slate-800 mb-2">
               <AlertCircle className="w-6 h-6 text-emerald-600 shrink-0" />
               <h3 className="font-extrabold text-lg">Xác nhận nộp bài?</h3>
@@ -1289,7 +1297,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
               <button
                 type="button"
                 onClick={finalizeSubmit}
-                className="px-5 py-2 rounded-xl text-sm font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                className="btn3d px-5 py-2 font-display font-bold"
               >
                 Nộp bài ngay
               </button>

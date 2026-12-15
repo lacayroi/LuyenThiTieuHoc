@@ -119,7 +119,7 @@ export function MockExamHub({ profile, attempts, onStart }: MockExamHubProps) {
   };
 
   return (
-    <section className="bg-gradient-to-br from-amber-50 via-white to-sky-50 rounded-3xl p-4 sm:p-5 shadow-xs border-2 border-amber-200/90 space-y-3.5">
+    <section className="sheet p-4 sm:p-5 space-y-3.5">
       <div className="space-y-1">
         <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[11px] font-extrabold border border-amber-300">
           <Award className="w-3.5 h-3.5 text-amber-600" />

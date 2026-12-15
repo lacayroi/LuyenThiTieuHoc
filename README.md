@@ -9,6 +9,10 @@
 
 ## Tính năng
 
+- **Hôm nay**: chuỗi ngày học 🔥, XP và mục tiêu mỗi ngày, 4 nhiệm vụ hằng ngày, 12 huy hiệu, gợi ý bài tiếp theo theo bộ sách, **Sổ lỗi sai** (ôn lại đúng câu từng sai), **Góc phụ huynh** (XP 7 ngày, điểm mạnh/yếu theo chủ đề, trả lời câu hỏi của con).
+- **Tư duy**: Thử thách tư duy mỗi ngày (5 câu đố sinh theo ngày, có **gợi ý từng bước**), Sudoku mini 4×4/6×6, trò Tìm đích số, 4 bước giải toán.
+- **Góc Tiếng Anh**: 160 từ theo 20 chủ đề lớp 2–5, thẻ từ lặp lại ngắt quãng (Leitner), Nghe & chọn hình, Ong đánh vần, **Luyện nói có chấm phát âm** (Web Speech API; Chrome/Edge/Safari iOS), mẫu câu mỗi ngày.
+- **Khám phá – Em có biết?**: 24 thẻ "Vì sao?" (Tự nhiên, Khoa học, Vũ trụ, Việt Nam…), thí nghiệm nhỏ ở nhà, từ tiếng Anh và câu đố; Sổ câu hỏi "Vì sao?" để bố mẹ trả lời.
 - **Kho đề thi** lọc theo lớp, môn, bộ sách, trạng thái làm bài; có tìm kiếm.
 - **Tiếng Anh lớp 2–5**: 8 đề cuối kỳ I & II (nghe 🔊 bằng giọng đọc có sẵn của máy, từ vựng, ngữ pháp, đọc hiểu).
 - **Luyện nhanh 10 câu** không giới hạn: Toán sinh số theo từng lớp, Tiếng Anh rút ngẫu nhiên từ ngân hàng đề.

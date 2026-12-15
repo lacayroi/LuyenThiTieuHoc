@@ -65,7 +65,7 @@ export function Celebration({
 
       <div className="relative bg-white rounded-[2rem] max-w-sm w-full max-h-[92dvh] overflow-y-auto p-5 sm:p-6 text-center shadow-2xl border-4 border-amber-200 animate-pop">
         <div className="text-6xl animate-bounce-slow">{cheer.emoji}</div>
-        <h2 className="font-display font-black text-3xl text-amber-600 mt-1">{cheer.title}</h2>
+        <h2 className="font-display font-extrabold text-3xl text-amber-600 mt-1">{cheer.title}</h2>
 
         <div className="mt-3 flex justify-center gap-2 text-4xl">
           {[0, 1, 2].map((i) => (
@@ -79,7 +79,7 @@ export function Celebration({
           ))}
         </div>
 
-        <div className="mt-4 rounded-2xl bg-gradient-to-br from-emerald-50 to-sky-50 border border-emerald-100 py-3">
+        <div className="mt-4 rounded-2xl lined-paper border-2 border-line py-3">
           <div className="text-4xl font-black text-emerald-600">{scoreText}</div>
           <div className="text-sm font-bold text-slate-600 mt-1">
             Đúng {correctCount}/{totalCount} câu ({pct}%)

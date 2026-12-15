@@ -11,6 +11,7 @@ import { TIMO_NATIONAL_345 } from './exams/timoNational345';
 import { ARCHIMEDES_EXAMS } from './exams/archimedesMath';
 import { ENGLISH_EXAMS } from './exams/englishPrimary';
 import { buildQuickPractice, parseQuickId, type QuickSubject } from './quickPracticeBuilder';
+import { buildBrainChallenge, parseBrainId } from './brainBuilder';
 
 export const ALL_EXAMS: ExamPaper[] = [
   ...TIMO_NATIONAL_P2,
@@ -109,6 +110,8 @@ export function getExamById(id: string): ExamPaper | undefined {
   if (gen) return generateMockExam(gen.grade, gen.seed) ?? undefined;
   const quick = parseQuickId(id);
   if (quick) return generateQuickPractice(quick.subject, quick.grade, quick.seed) ?? undefined;
+  const brain = parseBrainId(id);
+  if (brain) return buildBrainChallenge(brain.grade, brain.day);
   return undefined;
 }
 

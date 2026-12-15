@@ -12,8 +12,9 @@
     "dist:win:setup": "npm run build && electron-builder --win nsis --x64"
   },
   "dependencies": {
+    "@fontsource/baloo-2": "^5.3.1",
     "@fontsource/be-vietnam-pro": "^5.3.1",
-    "@fontsource/nunito": "^5.3.1",
+    "@fontsource/patrick-hand": "^5.3.1",
     "lucide-react": "^0.475.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"

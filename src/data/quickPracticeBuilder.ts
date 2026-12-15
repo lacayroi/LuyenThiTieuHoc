@@ -21,7 +21,7 @@ export function parseQuickId(id: string): { subject: QuickSubject; grade: Grade;
   return { subject: m[1] as QuickSubject, grade: Number(m[2]) as Grade, seed: Number(m[3]) };
 }
 
-function mulberry32(seed: number) {
+export function mulberry32(seed: number) {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -32,10 +32,10 @@ function mulberry32(seed: number) {
   };
 }
 
-type Rand = () => number;
-const int = (rand: Rand, min: number, max: number) => min + Math.floor(rand() * (max - min + 1));
-const pick = <T,>(rand: Rand, arr: T[]): T => arr[Math.floor(rand() * arr.length)];
-function shuffle<T>(items: T[], rand: Rand): T[] {
+export type Rand = () => number;
+export const int = (rand: Rand, min: number, max: number) => min + Math.floor(rand() * (max - min + 1));
+export const pick = <T,>(rand: Rand, arr: T[]): T => arr[Math.floor(rand() * arr.length)];
+export function shuffle<T>(items: T[], rand: Rand): T[] {
   const arr = [...items];
   for (let i = arr.length - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1));

@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ChevronRight, Search, SlidersHorizontal } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BookOpenText, ChevronRight, Languages, Puzzle, Search, SlidersHorizontal, Sun, Telescope } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { ALL_EXAMS } from './data/examRegistry';
 import { parseQuickId } from './data/quickPracticeBuilder';
 import type {
@@ -18,9 +19,19 @@ import { ExamRunner } from './components/ExamRunner';
 import { MockExamHub } from './components/MockExamHub';
 import { QuickPracticeHub, newQuickExam } from './components/QuickPracticeHub';
 import { percentOf, starsFor } from './utils/score';
+import { EMPTY_LEARNER, type ActivityKind, type LearnerState } from './types/learner';
+import { applyActivity, currentStreak, dateKey, reviewCard, xpForAttempt } from './utils/learner';
+import { analyzeAttempts, buildReviewPaper, fixedMistakeKeys, isReviewPaper } from './utils/mistakes';
+import { parseBrainId } from './data/brainBuilder';
+import { TodayHub, type HubTab } from './components/TodayHub';
+import { ThinkingHub } from './components/ThinkingHub';
+import { EnglishHub } from './components/EnglishHub';
+import { ExploreHub } from './components/ExploreHub';
+import { Mascot, MascotSays } from './components/Mascot';
 
 const STORAGE_PROFILE_KEY = 'timo_edu_profile_v1';
 const STORAGE_ATTEMPTS_KEY = 'timo_edu_attempts_v1';
+const STORAGE_LEARNER_KEY = 'timo_edu_learner_v1';
 
 const DEFAULT_PROFILE: StudentProfile = {
   name: 'Vũ Đức Gia Khang',
@@ -28,15 +39,30 @@ const DEFAULT_PROFILE: StudentProfile = {
   textbook: 'kntt',
 };
 
-type Tab = 'exams' | 'quick' | 'docs';
+type Tab = HubTab;
+
+/** Five sections, each with its own colour identity (like real kids' apps do). */
+const NAV: { key: Tab; tabs: Tab[]; Icon: LucideIcon; label: string; color: string; tint: string }[] = [
+  { key: 'today', tabs: ['today'], Icon: Sun, label: 'Hôm nay', color: 'var(--color-sun-dark)', tint: '#fff4d6' },
+  { key: 'exams', tabs: ['exams', 'quick', 'docs'], Icon: BookOpenText, label: 'Học bài', color: 'var(--color-pen)', tint: '#fde4e4' },
+  { key: 'thinking', tabs: ['thinking'], Icon: Puzzle, label: 'Tư duy', color: 'var(--color-chalk)', tint: '#dcebe3' },
+  { key: 'english', tabs: ['english'], Icon: Languages, label: 'Tiếng Anh', color: 'var(--color-sky)', tint: '#e0e7fb' },
+  { key: 'explore', tabs: ['explore'], Icon: Telescope, label: 'Khám phá', color: 'var(--color-ink-purple)', tint: '#ebe4fa' },
+];
+
+const LEARN_TABS: [Tab, string][] = [
+  ['exams', 'Đề theo SGK'],
+  ['quick', 'Luyện nhanh'],
+  ['docs', 'Tài liệu'],
+];
 
 const SUBJECT_TILES: { key: ExamTrack | 'all'; emoji: string; label: string; tile: string; active: string }[] = [
-  { key: 'all', emoji: '🌈', label: 'Tất cả', tile: 'bg-white border-slate-200', active: 'bg-slate-800 border-slate-800 text-white' },
-  { key: 'moet-math', emoji: '🔢', label: 'Toán', tile: 'bg-orange-50 border-orange-200', active: 'bg-orange-500 border-orange-500 text-white' },
-  { key: 'moet-vietnamese', emoji: '📖', label: 'Tiếng Việt', tile: 'bg-rose-50 border-rose-200', active: 'bg-rose-500 border-rose-500 text-white' },
-  { key: 'english', emoji: '🔤', label: 'Tiếng Anh', tile: 'bg-fuchsia-50 border-fuchsia-200', active: 'bg-fuchsia-500 border-fuchsia-500 text-white' },
-  { key: 'timo', emoji: '🌏', label: 'Toán TIMO', tile: 'bg-sky-50 border-sky-200', active: 'bg-sky-500 border-sky-500 text-white' },
-  { key: 'archimedes', emoji: '🧠', label: 'Tư duy', tile: 'bg-violet-50 border-violet-200', active: 'bg-violet-500 border-violet-500 text-white' },
+  { key: 'all', emoji: '🌈', label: 'Tất cả', tile: 'bg-white border-slate-200', active: 'bg-ink border-ink text-white' },
+  { key: 'moet-math', emoji: '🔢', label: 'Toán', tile: 'bg-orange-50 border-orange-200', active: 'bg-[#f2711c] border-[#c95a12] text-white' },
+  { key: 'moet-vietnamese', emoji: '📖', label: 'Tiếng Việt', tile: 'bg-rose-50 border-rose-200', active: 'bg-pen border-pen-dark text-white' },
+  { key: 'english', emoji: '🔤', label: 'Tiếng Anh', tile: 'bg-blue-50 border-blue-200', active: 'bg-sky border-sky-dark text-white' },
+  { key: 'timo', emoji: '🌏', label: 'Toán TIMO', tile: 'bg-teal-50 border-teal-200', active: 'bg-[#0e8fa3] border-[#0b6f7f] text-white' },
+  { key: 'archimedes', emoji: '🧠', label: 'Tư duy', tile: 'bg-emerald-50 border-emerald-200', active: 'bg-chalk border-chalk-dark text-white' },
 ];
 
 const GREETINGS = ['Hôm nay mình học gì nào?', 'Sẵn sàng chinh phục đề mới chưa?', 'Mỗi ngày một đề, giỏi lên từng ngày!'];
@@ -60,7 +86,16 @@ export function App() {
     }
   });
 
-  const [activeTab, setActiveTab] = useState<Tab>('exams');
+  const [learner, setLearner] = useState<LearnerState>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_LEARNER_KEY);
+      return saved ? { ...EMPTY_LEARNER, ...(JSON.parse(saved) as Partial<LearnerState>) } : EMPTY_LEARNER;
+    } catch {
+      return EMPTY_LEARNER;
+    }
+  });
+
+  const [activeTab, setActiveTab] = useState<Tab>('today');
   const [selectedGrade, setSelectedGrade] = useState<Grade | 'all'>(profile.grade);
   const [selectedTrack, setSelectedTrack] = useState<ExamTrack | 'all'>('all');
   const [selectedTextbook, setSelectedTextbook] = useState<TextbookSeries | 'all'>(
@@ -90,6 +125,22 @@ export function App() {
     }
   }, [attempts]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_LEARNER_KEY, JSON.stringify(learner));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [learner]);
+
+  const record = useCallback((kind: ActivityKind, xp: number, n = 1) => {
+    setLearner((prev) => applyActivity(prev, kind, xp, n));
+  }, []);
+
+  // Mirror of attempts so a save can tell whether a paper has just been finished.
+  const attemptsRef = useRef(attempts);
+  attemptsRef.current = attempts;
+
   const handleSaveProfile = (next: StudentProfile) => {
     setProfile(next);
     setSelectedGrade(next.grade);
@@ -97,6 +148,17 @@ export function App() {
   };
 
   const handleSaveAttempt = (attempt: ExamAttempt) => {
+    const wasCompleted = attemptsRef.current[attempt.examId]?.status === 'completed';
+    if (attempt.status === 'completed' && !wasCompleted) {
+      record(parseBrainId(attempt.examId) ? 'brain' : 'practice', xpForAttempt(attempt.correctCount));
+      if (activeExam && isReviewPaper(attempt.examId)) {
+        const fixed = fixedMistakeKeys(activeExam, attempt);
+        if (fixed.length) {
+          setLearner((prev) => ({ ...prev, resolvedMistakes: [...new Set([...prev.resolvedMistakes, ...fixed])] }));
+        }
+      }
+    }
+    attemptsRef.current = { ...attemptsRef.current, [attempt.examId]: attempt };
     setAttempts((prev) => ({
       ...prev,
       [attempt.examId]: attempt,
@@ -106,6 +168,25 @@ export function App() {
   const handleClearProgress = () => {
     setAttempts({});
     localStorage.removeItem(STORAGE_ATTEMPTS_KEY);
+    setLearner((prev) => ({ ...prev, resolvedMistakes: [] }));
+  };
+
+  const analysis = useMemo(() => analyzeAttempts(attempts, learner.resolvedMistakes), [attempts, learner.resolvedMistakes]);
+
+  const startReview = () => {
+    if (analysis.mistakes.length) setActiveExam(buildReviewPaper(analysis.mistakes, profile.grade));
+  };
+
+  const browseTrack = (track: ExamTrack) => {
+    setSelectedTrack(track);
+    setSelectedGrade(profile.grade);
+    setActiveTab('exams');
+    window.scrollTo({ top: 0 });
+  };
+
+  const goTab = (tab: Tab) => {
+    setActiveTab(tab);
+    window.scrollTo({ top: 0 });
   };
 
   const filteredExams = useMemo(() => {
@@ -185,6 +266,9 @@ export function App() {
     const examsDone = ALL_EXAMS.filter((e) => attempts[e.id]?.status === 'completed').length;
     return { stars, quickDone, examsDone, totalExams: ALL_EXAMS.length };
   }, [attempts]);
+  const streak = currentStreak(learner);
+  const todayXp = learner.activity[dateKey()]?.xp ?? 0;
+  const firstName = profile.name.trim().split(/\s+/).slice(-1)[0] || 'con';
 
   const startNextQuick = () => {
     if (!activeExam) return;
@@ -202,7 +286,7 @@ export function App() {
         existingAttempt={attempts[activeExam.id]}
         onSaveAttempt={handleSaveAttempt}
         onExit={() => setActiveExam(null)}
-        onNextQuick={activeExam.isQuickPractice ? startNextQuick : undefined}
+        onNextQuick={parseQuickId(activeExam.id) ? startNextQuick : undefined}
       />
     );
   }
@@ -219,81 +303,154 @@ export function App() {
     selectedTrack === 'all' || selectedTrack === 'moet-math' || selectedTrack === 'moet-vietnamese';
 
   return (
-    <div className="min-h-screen kid-bg pb-16">
-      {/* Hero header */}
-      <header className="relative overflow-hidden bg-gradient-to-br from-sky-500 via-violet-500 to-fuchsia-500 text-white pt-safe">
-        <div className="absolute -right-6 -top-6 text-[9rem] opacity-15 select-none pointer-events-none leading-none">⭐</div>
-        <div className="relative max-w-4xl mx-auto px-4 pt-5 pb-10">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="w-16 h-16 shrink-0 rounded-3xl bg-white/90 flex items-center justify-center shadow-lg">
-                <span className="text-4xl leading-none animate-float">🦉</span>
-              </div>
-              <div>
-                <p className="text-sm font-semibold text-white/85">Luyện Thi Tiểu Học</p>
-                <h1 className="font-display font-black text-2xl sm:text-3xl leading-tight">
-                  Chào {profile.name.split(' ').slice(-1)[0]}! 👋
-                </h1>
-                <p className="text-sm text-white/90 font-semibold">{greeting}</p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setShowProfileModal(true)}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white/20 hover:bg-white/30 border border-white/30 text-sm font-bold transition cursor-pointer"
-            >
-              <span>🎒 Lớp {profile.grade} • {TEXTBOOK_LABELS[profile.textbook].short}</span>
-              <SlidersHorizontal className="w-4 h-4 opacity-80" />
-            </button>
-          </div>
-
-          <div className="mt-4 grid grid-cols-3 gap-2.5">
-            {[
-              { emoji: '⭐', value: stats.stars, label: 'Ngôi sao' },
-              { emoji: '🏅', value: `${stats.examsDone}/${stats.totalExams}`, label: 'Đề đã làm' },
-              { emoji: '⚡', value: stats.quickDone, label: 'Đề luyện nhanh' },
-            ].map((it) => (
-              <div
-                key={it.label}
-                className="rounded-2xl bg-white/20 border border-white/25 px-2 sm:px-3 py-2 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2.5 text-center sm:text-left"
-              >
-                <span className="text-xl sm:text-2xl leading-none shrink-0">{it.emoji}</span>
-                <span className="min-w-0">
-                  <span className="block font-display font-black text-base sm:text-lg leading-tight">{it.value}</span>
-                  <span className="block text-[10px] sm:text-[11px] font-bold text-white/85 leading-tight">{it.label}</span>
-                </span>
-              </div>
-            ))}
+    <div className="min-h-screen kid-bg lg:pl-60">
+      {/* Desktop / iPad landscape: left rail like Duolingo web */}
+      <aside className="hidden lg:flex fixed inset-y-0 left-0 z-30 w-60 flex-col gap-1 border-r-2 border-line bg-paper px-3 py-5">
+        <div className="flex items-center gap-2 px-2 mb-5">
+          <Mascot size={44} />
+          <div className="leading-none">
+            <div className="font-display font-extrabold text-xl text-ink">Cú Tí học bài</div>
+            <div className="font-hand text-base text-slate-500">vở ô li của {firstName}</div>
           </div>
         </div>
-      </header>
-
-      <main className="max-w-4xl mx-auto px-4 -mt-6 space-y-5 relative">
-        {/* Main tabs */}
-        <nav className="bg-white rounded-3xl p-1.5 shadow-md border border-slate-100 grid grid-cols-3 gap-1.5">
-          {(
-            [
-              ['exams', '📝', 'Đề thi'],
-              ['quick', '⚡', 'Luyện nhanh'],
-              ['docs', '📚', 'Tài liệu'],
-            ] as const
-          ).map(([key, emoji, label]) => (
+        {NAV.map(({ key, tabs, Icon, label, color, tint }) => {
+          const on = tabs.includes(activeTab);
+          return (
             <button
               key={key}
               type="button"
               onClick={() => setActiveTab(key)}
-              className={`py-2 sm:py-3 rounded-2xl text-xs sm:text-base font-display font-black whitespace-nowrap transition cursor-pointer inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 ${
-                activeTab === key
-                  ? 'bg-gradient-to-r from-emerald-400 to-teal-500 text-white shadow-md'
-                  : 'text-slate-600 hover:bg-slate-50'
+              className={`flex items-center gap-3 rounded-2xl px-3 py-2.5 border-2 font-display font-bold text-[17px] transition cursor-pointer ${
+                on ? '' : 'border-transparent text-slate-600 hover:bg-slate-100'
               }`}
+              style={on ? { background: tint, borderColor: color, color } : undefined}
             >
-              <span className="text-lg">{emoji}</span>
+              <Icon className="w-6 h-6" strokeWidth={2.4} />
               {label}
             </button>
-          ))}
-        </nav>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setShowProfileModal(true)}
+          className="mt-auto flex items-center gap-2 rounded-2xl px-3 py-2.5 border-2 border-line bg-white text-sm font-bold text-slate-600 hover:border-slate-300 cursor-pointer"
+        >
+          <SlidersHorizontal className="w-4 h-4" />
+          Lớp {profile.grade} • {TEXTBOOK_LABELS[profile.textbook].short}
+        </button>
+      </aside>
+
+      {/* Top status bar */}
+      <header className="sticky top-0 z-20 bg-paper/95 backdrop-blur-sm border-b-2 border-line pt-safe">
+        <div className="max-w-4xl mx-auto px-4 h-14 flex items-center gap-2">
+          <Mascot size={36} className="lg:hidden shrink-0" />
+          <button
+            type="button"
+            onClick={() => setShowProfileModal(true)}
+            className="lg:hidden inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border-2 border-line bg-white text-sm font-display font-bold text-slate-600 whitespace-nowrap cursor-pointer"
+          >
+            Lớp {profile.grade}
+            <span className="hidden sm:inline">• {TEXTBOOK_LABELS[profile.textbook].short}</span>
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+          </button>
+          <div className="hidden lg:block font-display font-bold text-lg text-ink">
+            {NAV.find((n) => n.tabs.includes(activeTab))?.label}
+          </div>
+          <div className="ml-auto flex items-center gap-0.5 sm:gap-3 font-display font-extrabold text-base whitespace-nowrap">
+            <span className="flex items-center gap-1 px-1.5" title="Ngày học liên tiếp" style={{ color: streak.doneToday ? '#f2711c' : 'var(--color-slate-400)' }}>
+              <span className={streak.doneToday ? '' : 'grayscale opacity-60'}>🔥</span>
+              {streak.days}
+            </span>
+            <span className="flex items-center gap-1 px-1.5 text-sun-dark" title="Ngôi sao">
+              ⭐ {stats.stars}
+            </span>
+            <span className="flex items-center gap-1 px-1.5 text-sky" title="XP hôm nay">
+              ⚡ {todayXp}
+            </span>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-4xl mx-auto px-4 pt-5 pb-28 lg:pb-14 space-y-5 relative">
+        {activeTab === 'today' && (
+          <MascotSays size={64}>
+            Chào {firstName}! {greeting}
+          </MascotSays>
+        )}
+
+        {(activeTab === 'exams' || activeTab === 'quick' || activeTab === 'docs') && (
+          <div className="flex items-end justify-between gap-3 flex-wrap">
+            <h1 className="font-display font-extrabold text-3xl text-ink">
+              <span className="squiggle">Học bài</span>
+            </h1>
+            <div className="inline-flex p-1 rounded-2xl bg-slate-100 border-2 border-line">
+              {LEARN_TABS.map(([k, lbl]) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setActiveTab(k)}
+                  className={`px-3 sm:px-4 py-1.5 rounded-xl text-sm font-display font-bold whitespace-nowrap transition cursor-pointer ${
+                    activeTab === k ? 'bg-white text-pen shadow-sm' : 'text-slate-500 hover:text-slate-700'
+                  }`}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'today' && (
+          <TodayHub
+            profile={profile}
+            attempts={attempts}
+            learner={learner}
+            mistakeCount={analysis.mistakes.length}
+            topics={analysis.topics}
+            onStart={setActiveExam}
+            onStartReview={startReview}
+            goTab={goTab}
+            onAnswerWonder={(id, answer) =>
+              setLearner((prev) => ({ ...prev, wonders: prev.wonders.map((w) => (w.id === id ? { ...w, answer } : w)) }))
+            }
+            onSetGoal={(xp) => setLearner((prev) => ({ ...prev, dailyGoal: xp }))}
+          />
+        )}
+
+        {activeTab === 'thinking' && (
+          <ThinkingHub grade={profile.grade} attempts={attempts} onStart={setActiveExam} onBrowseTrack={browseTrack} record={record} />
+        )}
+
+        {activeTab === 'english' && (
+          <EnglishHub
+            grade={profile.grade}
+            learner={learner}
+            onReviewWord={(id, ok) =>
+              setLearner((prev) => ({ ...prev, vocab: { ...prev.vocab, [id]: reviewCard(prev.vocab[id], ok) } }))
+            }
+            record={record}
+            onQuickPractice={() => {
+              const exam = newQuickExam('en', profile.grade, attempts);
+              if (exam) setActiveExam(exam);
+            }}
+            onBrowseExams={() => browseTrack('english')}
+          />
+        )}
+
+        {activeTab === 'explore' && (
+          <ExploreHub
+            grade={profile.grade}
+            learner={learner}
+            onExplored={(id) => setLearner((prev) => (prev.explored.includes(id) ? prev : { ...prev, explored: [...prev.explored, id] }))}
+            record={record}
+            onAddWonder={(text) =>
+              setLearner((prev) => ({
+                ...prev,
+                wonders: [...prev.wonders, { id: String(Date.now()), text, date: dateKey() }],
+              }))
+            }
+          />
+        )}
 
         {activeTab === 'docs' && <DocumentViewer />}
 
@@ -308,19 +465,19 @@ export function App() {
         {activeTab === 'exams' && (
           <>
             {/* Grade + subject pickers */}
-            <section className="bg-white rounded-3xl p-4 sm:p-5 shadow-sm border border-slate-100 space-y-4">
+            <section className="sheet p-4 sm:p-5 space-y-4">
               <div>
-                <h2 className="font-display font-extrabold text-sm text-slate-500 mb-2">Con học lớp mấy?</h2>
+                <h2 className="font-hand text-xl text-slate-500 mb-1.5">Con học lớp mấy?</h2>
                 <div className="grid grid-cols-5 gap-1.5 sm:flex sm:flex-wrap sm:gap-2">
                   {([2, 3, 4, 5] as Grade[]).map((g) => (
                     <button
                       key={g}
                       type="button"
                       onClick={() => setSelectedGrade(g)}
-                      className={`sm:min-w-16 px-1 sm:px-4 h-12 rounded-2xl font-display font-black text-sm sm:text-base whitespace-nowrap border-2 transition cursor-pointer ${
+                      className={`sm:min-w-16 px-1 sm:px-4 h-12 rounded-2xl font-display font-extrabold text-sm sm:text-base whitespace-nowrap border-2 transition cursor-pointer ${
                         selectedGrade === g
-                          ? 'bg-emerald-500 border-emerald-500 text-white shadow-md scale-105'
-                          : 'bg-white border-slate-200 text-slate-700 hover:border-emerald-300'
+                          ? 'bg-pen border-pen-dark text-white shadow-[0_3px_0_0_var(--color-pen-dark)]'
+                          : 'bg-white border-slate-200 text-slate-700 hover:border-pen/50'
                       }`}
                     >
                       Lớp {g}
@@ -342,19 +499,19 @@ export function App() {
               </div>
 
               <div>
-                <h2 className="font-display font-extrabold text-sm text-slate-500 mb-2">Chọn môn học</h2>
+                <h2 className="font-hand text-xl text-slate-500 mb-1.5">Chọn môn học</h2>
                 <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                   {SUBJECT_TILES.map((t) => (
                     <button
                       key={t.key}
                       type="button"
                       onClick={() => setSelectedTrack(t.key)}
-                      className={`rounded-2xl border-2 py-3 px-1 flex flex-col items-center gap-1 transition cursor-pointer hover:-translate-y-0.5 ${
-                        selectedTrack === t.key ? `${t.active} shadow-md` : `${t.tile} text-slate-700`
+                      className={`rounded-2xl border-2 py-3 px-1 flex flex-col items-center gap-1 transition cursor-pointer active:translate-y-0.5 ${
+                        selectedTrack === t.key ? `${t.active} shadow-[0_3px_0_0_rgb(0_0_0/0.18)]` : `${t.tile} text-slate-700 shadow-sm`
                       }`}
                     >
                       <span className="text-3xl leading-none">{t.emoji}</span>
-                      <span className="text-xs sm:text-sm font-extrabold">{t.label}</span>
+                      <span className="text-sm font-display font-bold">{t.label}</span>
                     </button>
                   ))}
                 </div>
@@ -372,8 +529,8 @@ export function App() {
                           onClick={() => setSelectedTextbook(tb)}
                           className={`shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
                             selectedTextbook === tb
-                              ? 'bg-emerald-500 text-white border-emerald-500'
-                              : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-300'
+                              ? 'bg-ink text-white border-ink'
+                              : 'bg-white text-slate-600 border-slate-200 hover:border-pen/50'
                           }`}
                         >
                           {tb === 'all' ? 'Tất cả' : TEXTBOOK_LABELS[tb].short}
@@ -399,7 +556,7 @@ export function App() {
                           type="button"
                           onClick={() => setStatusFilter(k)}
                           className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition cursor-pointer ${
-                            statusFilter === k ? 'bg-white text-amber-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+                            statusFilter === k ? 'bg-white text-pen shadow-sm' : 'text-slate-500 hover:text-slate-700'
                           }`}
                         >
                           {lbl}
@@ -415,7 +572,7 @@ export function App() {
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Tìm đề thi..."
-                      className="w-full pl-9 pr-3 py-2 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none text-base sm:text-sm"
+                      className="w-full pl-9 pr-3 py-2 rounded-xl border-2 border-slate-200 focus:border-pen focus:outline-none text-base sm:text-sm"
                     />
                   </div>
                 </div>
@@ -432,11 +589,11 @@ export function App() {
                 <button
                   type="button"
                   onClick={() => setActiveTab('quick')}
-                  className="text-left rounded-3xl px-4 py-3 bg-gradient-to-r from-yellow-300 to-amber-300 border-2 border-yellow-400 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition flex items-center gap-3 cursor-pointer"
+                  className="btn3d btn3d-sun text-left px-4 py-3 flex items-center gap-3"
                 >
-                  <span className="w-11 h-11 shrink-0 rounded-2xl bg-white/60 flex items-center justify-center text-2xl">⚡</span>
+                  <span className="w-11 h-11 shrink-0 rounded-xl bg-white/50 flex items-center justify-center text-2xl">⚡</span>
                   <span className="flex-1 min-w-0">
-                    <span className="block font-display font-black text-base text-amber-950 leading-tight">Luyện nhanh 10 câu</span>
+                    <span className="block font-display font-extrabold text-base text-amber-950 leading-tight">Luyện nhanh 10 câu</span>
                     <span className="block text-xs text-amber-900">Toán & Tiếng Anh • biết kết quả ngay</span>
                   </span>
                   <ChevronRight className="w-5 h-5 shrink-0 text-amber-900" />
@@ -446,11 +603,11 @@ export function App() {
                   <button
                     type="button"
                     onClick={() => setSelectedTrack('timo')}
-                    className="text-left rounded-3xl px-4 py-3 bg-white border-2 border-sky-200 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition flex items-center gap-3 cursor-pointer"
+                    className="btn3d btn3d-white text-left px-4 py-3 flex items-center gap-3"
                   >
                     <span className="w-11 h-11 shrink-0 rounded-2xl bg-sky-100 flex items-center justify-center text-2xl">🏆</span>
                     <span className="flex-1 min-w-0">
-                      <span className="block font-display font-black text-base text-sky-900 leading-tight">Thi thử TIMO Vòng Quốc gia</span>
+                      <span className="block font-display font-extrabold text-base text-sky-900 leading-tight">Thi thử TIMO Vòng Quốc gia</span>
                       <span className="block text-xs text-slate-500">Đề chuẩn, đề ghép ngẫu nhiên & các năm trước</span>
                     </span>
                     <ChevronRight className="w-5 h-5 shrink-0 text-sky-600" />
@@ -460,13 +617,13 @@ export function App() {
             )}
 
             {sections.length === 0 ? (
-              <div className="bg-white rounded-3xl p-10 text-center border border-slate-100 shadow-sm space-y-3">
+              <div className="sheet p-10 text-center space-y-3">
                 <div className="text-5xl">🔍</div>
                 <p className="font-bold text-slate-700">Chưa có đề phù hợp với lựa chọn này.</p>
                 <button
                   type="button"
                   onClick={resetFilters}
-                  className="px-5 py-2.5 rounded-2xl text-sm font-extrabold bg-emerald-500 text-white cursor-pointer"
+                  className="btn3d px-5 py-2.5 text-sm font-extrabold"
                 >
                   Xem tất cả đề thi
                 </button>
@@ -483,13 +640,13 @@ export function App() {
                     <section key={sec.id} className="space-y-3">
                       <div className="px-1 flex items-end justify-between gap-2">
                         <div>
-                          <h2 className="font-display font-black text-lg sm:text-xl text-slate-800">
+                          <h2 className="font-display font-extrabold text-xl sm:text-2xl text-ink">
                             <span className="mr-1.5">{sec.emoji}</span>
                             {sec.title}
                           </h2>
                           <p className="text-xs sm:text-sm text-slate-500">{sec.subtitle}</p>
                         </div>
-                        <span className="shrink-0 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
+                        <span className="shrink-0 font-hand text-lg text-pen -rotate-2">
                           {done}/{sec.items.length} đề
                         </span>
                       </div>
@@ -514,7 +671,7 @@ export function App() {
                               [sec.id]: !isExpanded,
                             }))
                           }
-                          className="w-full py-3 rounded-2xl bg-white border-2 border-emerald-400 text-emerald-700 hover:bg-emerald-50 font-extrabold text-sm inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
+                          className="btn3d btn3d-white w-full py-3 font-extrabold text-sm inline-flex items-center justify-center gap-1.5"
                         >
                           <span>
                             {isExpanded ? 'Thu gọn danh sách' : `Xem tất cả • ${sec.items.length} đề`}
@@ -532,6 +689,32 @@ export function App() {
           </>
         )}
       </main>
+
+      {/* Phone / iPad portrait: bottom tab bar */}
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t-2 border-line pb-safe">
+        <div className="max-w-xl mx-auto grid grid-cols-5">
+          {NAV.map(({ key, tabs, Icon, label, color, tint }) => {
+            const on = tabs.includes(activeTab);
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setActiveTab(key)}
+                className="relative flex flex-col items-center gap-0.5 pt-2 pb-1.5 font-display font-bold text-[11px] cursor-pointer"
+                style={{ color: on ? color : 'var(--color-slate-400)' }}
+              >
+                <span
+                  className="w-11 h-8 rounded-xl flex items-center justify-center transition"
+                  style={on ? { background: tint } : undefined}
+                >
+                  <Icon className="w-[22px] h-[22px]" strokeWidth={on ? 2.6 : 2.2} />
+                </span>
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
 
       {showProfileModal && (
         <ProfileModal

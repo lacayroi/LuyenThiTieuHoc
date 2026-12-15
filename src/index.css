@@ -1,10 +1,63 @@
 @import "tailwindcss";
 
+/*
+ * "Vở ô li" design language
+ * - Paper + ô-li grid background (Vietnamese primary-school notebook)
+ * - Warm paper neutrals instead of cold slate, ink-navy text
+ * - Flat colours, hard offset shadows (sticker / paper cut-out), no soft blur
+ * - Chunky press-down buttons (tactile, big touch targets for kids)
+ * - Baloo 2 for headings, Patrick Hand for hand-written notes
+ */
+@theme {
+  --font-display: 'Baloo 2', 'Be Vietnam Pro', system-ui, sans-serif;
+  --font-hand: 'Patrick Hand', 'Be Vietnam Pro', cursive;
+
+  /* Warm paper neutrals (replaces Tailwind's slate everywhere) */
+  --color-slate-50: #fbf8f1;
+  --color-slate-100: #f4eee1;
+  --color-slate-200: #e7dfcd;
+  --color-slate-300: #d3c8b1;
+  --color-slate-400: #a39a88;
+  --color-slate-500: #77716a;
+  --color-slate-600: #575566;
+  --color-slate-700: #3d3d52;
+  --color-slate-800: #272a3f;
+  --color-slate-900: #191b2c;
+
+  /* Brand */
+  --color-paper: #fffbf3;
+  --color-ink: #272a3f;
+  --color-line: #e7dfcd;
+  --color-leaf: #1f9d6b;      /* primary action — lá chuối */
+  --color-leaf-dark: #157a52;
+  --color-pen: #e5484d;       /* bút đỏ — Học bài */
+  --color-pen-dark: #b8343a;
+  --color-sun: #ffb020;       /* Hôm nay */
+  --color-sun-dark: #d48a06;
+  --color-chalk: #2d5a47;     /* bảng đen — Tư duy */
+  --color-chalk-dark: #1d3d30;
+  --color-sky: #3d63dd;       /* Tiếng Anh */
+  --color-sky-dark: #2a47aa;
+  --color-ink-purple: #6a46c8; /* mực tím — Khám phá */
+  --color-ink-purple-dark: #4d2f9c;
+  --color-marker: #ffe066;
+
+  /* Hard, offset "paper" shadows instead of blurry drop shadows */
+  --shadow-xs: 0 1px 0 0 rgb(39 42 63 / 0.08);
+  --shadow-sm: 0 2px 0 0 rgb(39 42 63 / 0.08);
+  --shadow-md: 0 4px 0 0 rgb(39 42 63 / 0.10);
+  --shadow-lg: 0 6px 0 0 rgb(39 42 63 / 0.12);
+  --shadow-xl: 0 8px 0 0 rgb(39 42 63 / 0.14);
+
+  --radius-2xl: 0.9rem;
+  --radius-3xl: 1.25rem;
+}
+
 @layer base {
   body {
     font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
-    background-color: #f0f6fb;
-    color: #1e293b;
+    background-color: var(--color-paper);
+    color: var(--color-ink);
   }
 
   html {
@@ -17,17 +70,112 @@
   }
 
   h1, h2, h3, .font-display {
-    font-family: 'Nunito', 'Be Vietnam Pro', system-ui, sans-serif;
+    font-family: var(--font-display);
+    letter-spacing: -0.005em;
   }
 }
 
-/* Soft playful background with dotted pattern */
+/* Notebook paper: small ô-li squares, a stronger line every 4 rows (like vở 4 ô li) */
 .kid-bg {
-  background-color: #f3f8ff;
+  background-color: var(--color-paper);
   background-image:
-    radial-gradient(circle at 1px 1px, rgba(14, 165, 233, 0.12) 1.5px, transparent 0),
-    linear-gradient(180deg, #e0f2fe 0%, #f5f3ff 45%, #fefce8 100%);
-  background-size: 22px 22px, 100% 100%;
+    linear-gradient(rgba(61, 99, 221, 0.10) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(61, 99, 221, 0.05) 1px, transparent 1px),
+    linear-gradient(rgba(61, 99, 221, 0.05) 1px, transparent 1px);
+  background-size: 100% 32px, 8px 8px, 8px 8px;
+  background-attachment: fixed;
+}
+
+/* Chunky press-down button. Colour comes from --b (face) and --bd (edge). */
+.btn3d {
+  --b: var(--color-leaf);
+  --bd: var(--color-leaf-dark);
+  background: var(--b);
+  color: #fff;
+  border-radius: 0.9rem;
+  box-shadow: 0 4px 0 0 var(--bd);
+  transform: translateY(0);
+  transition: transform 80ms ease, box-shadow 80ms ease, filter 120ms;
+  cursor: pointer;
+}
+.btn3d:hover { filter: brightness(1.05); }
+.btn3d:active { transform: translateY(4px); box-shadow: 0 0 0 0 var(--bd); }
+.btn3d:disabled { filter: grayscale(0.6) opacity(0.6); cursor: not-allowed; transform: none; }
+.btn3d-pen { --b: var(--color-pen); --bd: var(--color-pen-dark); }
+.btn3d-sun { --b: var(--color-sun); --bd: var(--color-sun-dark); color: #3b2a00; }
+.btn3d-sky { --b: var(--color-sky); --bd: var(--color-sky-dark); }
+.btn3d-chalk { --b: var(--color-chalk); --bd: var(--color-chalk-dark); }
+.btn3d-purple { --b: var(--color-ink-purple); --bd: var(--color-ink-purple-dark); }
+.btn3d-white { --b: #fff; --bd: var(--color-line); color: var(--color-ink); border: 2px solid var(--color-line); }
+
+/* Paper sheet card: solid outline + bottom edge, no blur */
+.sheet {
+  background: #fff;
+  border: 2px solid var(--color-line);
+  border-radius: 1.25rem;
+  box-shadow: 0 3px 0 0 var(--color-line);
+}
+
+/* Highlighter stroke behind a word */
+.marker {
+  background-image: linear-gradient(transparent 55%, var(--color-marker) 55%, var(--color-marker) 90%, transparent 90%);
+  padding: 0 0.15em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* Washi tape strip pinned to the top of a card */
+.tape {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  width: 84px;
+  height: 20px;
+  transform: translateX(-50%) rotate(-3deg);
+  background: rgba(255, 224, 102, 0.75);
+  border-left: 2px dashed rgba(255, 255, 255, 0.6);
+  border-right: 2px dashed rgba(255, 255, 255, 0.6);
+  pointer-events: none;
+}
+
+/* Chalkboard surface for the thinking corner */
+.chalkboard {
+  background-color: var(--color-chalk);
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    radial-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 7px 7px, 13px 13px;
+  background-position: 0 0, 3px 5px;
+  border: 6px solid #a5764a;
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.15), 0 4px 0 0 #7d5634;
+}
+
+/* Airmail envelope border (postcard for the English corner) */
+.airmail {
+  background: repeating-linear-gradient(-45deg, #e5484d 0 12px, #fff 12px 20px, #3d63dd 20px 32px, #fff 32px 40px);
+  box-shadow: 0 4px 0 0 var(--color-line);
+}
+
+/* Ruled index card */
+.index-card {
+  background-color: #fff;
+  background-image: linear-gradient(transparent 27px, rgba(61, 99, 221, 0.16) 28px);
+  background-size: 100% 28px;
+  background-position: 0 6px;
+  box-shadow: 0 3px 0 0 var(--color-line);
+}
+
+/* Lined notebook paper */
+.lined-paper {
+  background-color: #fff;
+  background-image: linear-gradient(transparent 31px, rgba(61, 99, 221, 0.14) 32px);
+  background-size: 100% 32px;
+}
+
+/* Hand-drawn wavy underline */
+.squiggle {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='8' viewBox='0 0 24 8'%3E%3Cpath d='M0 4 Q6 0 12 4 T24 4' fill='none' stroke='%23e5484d' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E") repeat-x left bottom / 24px 8px;
+  padding-bottom: 6px;
 }
 
 /* iPhone / iPad notch & home-indicator safe areas (app opened from Home Screen) */
