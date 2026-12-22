@@ -17,8 +17,8 @@
   --color-slate-100: #f4eee1;
   --color-slate-200: #e7dfcd;
   --color-slate-300: #d3c8b1;
-  --color-slate-400: #a39a88;
-  --color-slate-500: #77716a;
+  --color-slate-400: #7d7566;
+  --color-slate-500: #655f58;
   --color-slate-600: #575566;
   --color-slate-700: #3d3d52;
   --color-slate-800: #272a3f;
@@ -246,12 +246,12 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: var(--color-slate-300);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: var(--color-slate-400);
 }
 
 .no-scrollbar { scrollbar-width: none; }

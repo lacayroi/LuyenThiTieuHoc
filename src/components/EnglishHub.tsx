@@ -6,6 +6,7 @@ import { DAILY_PHRASES, topicsForGrade, type VocabTopic, type VocabWord } from '
 import { daySeed, isDue, todayCount } from '../utils/learner';
 import type { LearnerState } from '../types/learner';
 import { speakEnglish } from '../utils/score';
+import { Icon, type IconName } from '../art/Icons';
 import { Flashcards } from './english/Flashcards';
 import { ListenPick, SpeakPractice, SpellingBee } from './english/WordGames';
 
@@ -20,11 +21,11 @@ interface EnglishHubProps {
 
 type Mode = 'cards' | 'listen' | 'spell' | 'speak';
 
-const MODES: { key: Mode; emoji: string; title: string; desc: string; color: string }[] = [
-  { key: 'cards', emoji: '🃏', title: 'Thẻ từ vựng', desc: 'Lật thẻ, nghe, ôn đúng lúc sắp quên', color: '#3d63dd' },
-  { key: 'listen', emoji: '👂', title: 'Nghe & chọn hình', desc: 'Luyện tai nghe từ mới', color: '#0e8fa3' },
-  { key: 'spell', emoji: '🐝', title: 'Ong đánh vần', desc: 'Ghép chữ cái thành từ', color: '#d48a06' },
-  { key: 'speak', emoji: '🗣️', title: 'Luyện nói', desc: 'Nói câu mẫu, máy chấm phát âm', color: '#e5484d' },
+const MODES: { key: Mode; icon: IconName; title: string; desc: string; color: string }[] = [
+  { key: 'cards', icon: 'cards', title: 'Thẻ từ vựng', desc: 'Lật thẻ, nghe, ôn đúng lúc sắp quên', color: '#3d63dd' },
+  { key: 'listen', icon: 'ear', title: 'Nghe & chọn hình', desc: 'Luyện tai nghe từ mới', color: '#0e8fa3' },
+  { key: 'spell', icon: 'bee', title: 'Ong đánh vần', desc: 'Ghép chữ cái thành từ', color: '#d48a06' },
+  { key: 'speak', icon: 'speech', title: 'Luyện nói', desc: 'Nói câu mẫu, máy chấm phát âm', color: '#e5484d' },
 ];
 
 /** Due cards first (oldest box first), then brand-new words of the chosen topics. */
@@ -72,8 +73,8 @@ export function EnglishHub({ grade, learner, onReviewWord, record, onQuickPracti
           <ArrowLeft className="w-4 h-4" /> Góc Tiếng Anh
         </button>
         <h2 className="font-display font-extrabold text-xl text-slate-800">
-          {MODES.find((m) => m.key === mode)!.emoji} {MODES.find((m) => m.key === mode)!.title} •{' '}
-          <span className="text-fuchsia-600">{topic ? `${topic.emoji} ${topic.title}` : '✨ Ôn thông minh'}</span>
+          {MODES.find((m) => m.key === mode)!.title} •{' '}
+          <span className="text-fuchsia-600">{topic ? `${topic.title}` : 'Ôn thông minh'}</span>
         </h2>
         {mode === 'cards' &&
           (deck.length === 0 ? (
@@ -141,7 +142,7 @@ export function EnglishHub({ grade, learner, onReviewWord, record, onQuickPracti
           </div>
           {/* postage stamp */}
           <div className="hidden sm:flex shrink-0 w-20 h-24 rotate-3 border-[3px] border-dotted border-sky/60 bg-[#e6ecfc] flex-col items-center justify-center">
-            <span className="text-4xl">🗽</span>
+            <Icon name="speech" className="w-10 h-10" />
             <span className="font-hand text-sm text-sky">English</span>
           </div>
         </div>
@@ -154,7 +155,6 @@ export function EnglishHub({ grade, learner, onReviewWord, record, onQuickPracti
           <TopicChip
             on={topicId === 'smart'}
             onClick={() => setTopicId('smart')}
-            emoji="✨"
             title="Ôn thông minh"
             sub="Thẻ đến hạn + từ mới"
           />
@@ -180,7 +180,7 @@ export function EnglishHub({ grade, learner, onReviewWord, record, onQuickPracti
               className="text-left rounded-[1.25rem] bg-white border-2 p-3.5 transition active:translate-y-[3px] cursor-pointer flex flex-col sm:flex-row items-start sm:items-center gap-1.5 sm:gap-3"
               style={{ borderColor: m.color, boxShadow: `0 4px 0 0 ${m.color}` }}
             >
-              <span className="text-4xl shrink-0">{m.emoji}</span>
+              <Icon name={m.icon} className="w-10 h-10" />
               <span className="min-w-0">
                 <span className="block font-display font-bold text-[17px] text-ink leading-tight">{m.title}</span>
                 <span className="block text-xs text-slate-500 leading-snug">{m.desc}</span>
@@ -228,7 +228,7 @@ export function EnglishHub({ grade, learner, onReviewWord, record, onQuickPracti
       {/* Links to existing English exams */}
       <section className="grid sm:grid-cols-2 gap-3">
         <button type="button" onClick={onQuickPractice} className="btn3d btn3d-white text-left px-4 py-3 flex items-center gap-3">
-          <span className="text-3xl">⚡</span>
+          <Icon name="bolt" className="w-9 h-9" />
           <span className="flex-1 min-w-0">
             <span className="block font-display font-bold text-base text-ink leading-tight">Luyện nhanh 10 câu Tiếng Anh</span>
             <span className="block text-xs text-slate-500">Nghe, từ vựng, ngữ pháp, đọc hiểu lớp {grade}</span>
@@ -236,7 +236,7 @@ export function EnglishHub({ grade, learner, onReviewWord, record, onQuickPracti
           <ChevronRight className="w-5 h-5 shrink-0 text-slate-400" />
         </button>
         <button type="button" onClick={onBrowseExams} className="btn3d btn3d-white text-left px-4 py-3 flex items-center gap-3">
-          <span className="text-3xl">📝</span>
+          <Icon name="paper" className="w-9 h-9" />
           <span className="flex-1 min-w-0">
             <span className="block font-display font-bold text-base text-ink leading-tight">Đề kiểm tra cuối kỳ Tiếng Anh</span>
             <span className="block text-xs text-slate-500">Bám chương trình Bộ GD&ĐT lớp 2–5</span>
@@ -248,7 +248,7 @@ export function EnglishHub({ grade, learner, onReviewWord, record, onQuickPracti
   );
 }
 
-function TopicChip({ on, onClick, emoji, title, sub }: { on: boolean; onClick: () => void; emoji: string; title: string; sub: string }) {
+function TopicChip({ on, onClick, emoji, title, sub }: { on: boolean; onClick: () => void; emoji?: string; title: string; sub: string }) {
   return (
     <button
       type="button"
@@ -257,9 +257,9 @@ function TopicChip({ on, onClick, emoji, title, sub }: { on: boolean; onClick: (
         on ? 'bg-sky border-sky-dark text-white shadow-[0_4px_0_0_var(--color-sky-dark)] -translate-y-0.5' : 'bg-white border-line text-ink shadow-[0_3px_0_0_var(--color-line)]'
       }`}
     >
-      <div className="text-2xl">{emoji}</div>
+      <div className="text-2xl h-8 flex items-center">{emoji ?? <Icon name="cards" className="w-7 h-7" />}</div>
       <div className="font-display font-bold text-sm leading-tight mt-0.5 truncate">{title}</div>
-      <div className={`text-[11px] truncate ${on ? 'text-white/80' : 'text-slate-500'}`}>{sub}</div>
+      <div className={`text-xs truncate ${on ? 'text-white/80' : 'text-slate-500'}`}>{sub}</div>
     </button>
   );
 }

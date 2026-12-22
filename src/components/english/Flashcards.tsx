@@ -1,3 +1,4 @@
+import { Mascot } from '../Mascot';
 import { useEffect, useState } from 'react';
 import { Volume2 } from 'lucide-react';
 import type { VocabWord } from '../../data/englishVocab';
@@ -25,7 +26,7 @@ export function Flashcards({ words, onReview, onFinish }: FlashcardsProps) {
   if (!card) {
     return (
       <div className="text-center py-6 space-y-3 animate-pop">
-        <div className="text-6xl">🎉</div>
+        <Mascot size={120} mood="cheer" />
         <h3 className="font-display font-extrabold text-2xl text-emerald-600">Xong lượt ôn!</h3>
         <p className="text-slate-600">
           Nhớ ngay: <b className="text-emerald-600">{known}</b> thẻ • Cần ôn thêm: <b className="text-amber-600">{again}</b> lần
@@ -62,7 +63,7 @@ export function Flashcards({ words, onReview, onFinish }: FlashcardsProps) {
     <div className="space-y-4">
       <div className="flex items-center justify-between text-xs font-bold text-slate-500">
         <span>Còn {queue.length} thẻ</span>
-        <span>✅ {known} • 🔁 {again}</span>
+        <span>Nhớ {known} • Ôn lại {again}</span>
       </div>
 
       <button
@@ -80,7 +81,7 @@ export function Flashcards({ words, onReview, onFinish }: FlashcardsProps) {
             <span className="block mt-2 text-base text-slate-600 italic">“{card.example}”</span>
           </span>
         ) : (
-          <span className="text-xs font-bold text-slate-400">Chạm để lật thẻ xem nghĩa 👆</span>
+          <span className="text-xs font-bold text-slate-400">Chạm để lật thẻ xem nghĩa</span>
         )}
       </button>
 
@@ -107,14 +108,14 @@ export function Flashcards({ words, onReview, onFinish }: FlashcardsProps) {
           onClick={() => answer(false)}
           className="py-4 rounded-2xl bg-amber-100 border-2 border-amber-300 text-amber-900 font-display font-extrabold text-lg cursor-pointer active:scale-95 transition"
         >
-          😕 Chưa nhớ
+          Chưa nhớ
         </button>
         <button
           type="button"
           onClick={() => answer(true)}
           className="py-4 rounded-2xl bg-emerald-500 border-2 border-emerald-600 text-white font-display font-extrabold text-lg cursor-pointer active:scale-95 transition"
         >
-          😊 Nhớ rồi
+          Nhớ rồi
         </button>
       </div>
     </div>

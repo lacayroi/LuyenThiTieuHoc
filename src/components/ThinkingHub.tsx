@@ -5,7 +5,8 @@ import type { RecordActivity } from '../types/learner';
 import { buildBrainChallenge, makeBrainId } from '../data/brainBuilder';
 import { addDays, dateKey, daySeed } from '../utils/learner';
 import { percentOf, starsFor } from '../utils/score';
-import { Stars } from './ExamCard';
+import { Icon, Stars, SubjectGlyph } from '../art/Icons';
+import { TRACK_COLOR } from './ExamCard';
 import { Sudoku } from './games/Sudoku';
 import { TargetNumber } from './games/TargetNumber';
 import { MathRush } from './games/MathRush';
@@ -25,10 +26,10 @@ type Game = 'sudoku' | 'target' | 'rush' | null;
 const GAME_TITLES = { sudoku: 'Sudoku mini', target: 'Tìm đích số', rush: 'Đua tính nhanh' };
 
 const POLYA = [
-  { emoji: '👀', title: 'Đọc kỹ', desc: 'Đề cho gì? Hỏi gì? Gạch chân số và từ khoá.' },
-  { emoji: '✏️', title: 'Vẽ ra', desc: 'Tóm tắt bằng sơ đồ, hình vẽ hoặc bảng.' },
-  { emoji: '🔍', title: 'Thử số nhỏ', desc: 'Bí quá? Thử với số nhỏ hơn để tìm quy luật.' },
-  { emoji: '✅', title: 'Kiểm tra', desc: 'Thay đáp án vào đề xem có đúng không.' },
+  { icon: 'eye' as const, title: 'Đọc kỹ', desc: 'Đề cho gì? Hỏi gì? Gạch chân số và từ khoá.' },
+  { icon: 'pencil' as const, title: 'Vẽ ra', desc: 'Tóm tắt bằng sơ đồ, hình vẽ hoặc bảng.' },
+  { icon: 'lens' as const, title: 'Thử số nhỏ', desc: 'Bí quá? Thử với số nhỏ hơn để tìm quy luật.' },
+  { icon: 'target' as const, title: 'Kiểm tra', desc: 'Thay đáp án vào đề xem có đúng không.' },
 ];
 
 export function ThinkingHub({ grade, attempts, onStart, onBrowseTrack, record, rushBest, onRushFinish }: ThinkingHubProps) {
@@ -93,7 +94,7 @@ export function ThinkingHub({ grade, attempts, onStart, onBrowseTrack, record, r
           </button>
           {pct !== null && (
             <span className="inline-flex items-center gap-2 font-hand text-xl">
-              <Stars count={starsFor(pct)} className="text-sm" /> đúng {todayAttempt!.correctCount}/{todayAttempt!.totalAutoCount}
+              <Stars count={starsFor(pct)} className="w-5 h-5" /> đúng {todayAttempt!.correctCount}/{todayAttempt!.totalAutoCount}
             </span>
           )}
         </div>
@@ -124,11 +125,11 @@ export function ThinkingHub({ grade, attempts, onStart, onBrowseTrack, record, r
       <section className="grid sm:grid-cols-2 gap-4">
         {(
           [
-            ['sudoku', '🍓', 'Sudoku mini', `Bảng ${grade <= 3 ? '4×4' : '6×6'} bằng số hoặc hình trái cây. Rèn suy luận loại trừ.`, '+30 XP', '#2d5a47', '#e3efe8'],
-            ['rush', '🚀', 'Đua tính nhanh', `Tính nhẩm trong 60 giây.${rushBest ? ` Kỷ lục của con: ${rushBest} phép.` : ''}`, '+1 XP mỗi phép', '#3d63dd', '#e6ecfc'],
-            ['target', '🎯', 'Tìm đích số', 'Ghép các số bằng phép tính để ra số đích. Tính nhẩm linh hoạt.', '+15 XP', '#e5484d', '#fde8e8'],
+            ['sudoku', 'sudoku', 'Sudoku mini', `Bảng ${grade <= 3 ? '4×4' : '6×6'} bằng số hoặc hình trái cây. Rèn suy luận loại trừ.`, '+30 XP', '#2d5a47', '#e3efe8'],
+            ['rush', 'rocket', 'Đua tính nhanh', `Tính nhẩm trong 60 giây.${rushBest ? ` Kỷ lục của con: ${rushBest} phép.` : ''}`, '+1 XP/phép', '#3d63dd', '#e6ecfc'],
+            ['target', 'target', 'Tìm đích số', 'Ghép các số bằng phép tính để ra số đích. Tính nhẩm linh hoạt.', '+15 XP', '#e5484d', '#fde8e8'],
           ] as const
-        ).map(([key, emoji, title, desc, xp, color, tint]) => (
+        ).map(([key, icon, title, desc, xp, color, tint]) => (
           <button
             key={key}
             type="button"
@@ -136,13 +137,13 @@ export function ThinkingHub({ grade, attempts, onStart, onBrowseTrack, record, r
             className="text-left rounded-[1.25rem] p-4 border-2 transition active:translate-y-[3px] cursor-pointer flex gap-4 items-center"
             style={{ background: tint, borderColor: color, boxShadow: `0 4px 0 0 ${color}` }}
           >
-            <span className="w-16 h-16 shrink-0 rounded-2xl bg-white border-2 flex items-center justify-center text-4xl -rotate-6" style={{ borderColor: color }}>
-              {emoji}
+            <span className="w-16 h-16 shrink-0 rounded-2xl bg-white border-2 flex items-center justify-center -rotate-6" style={{ borderColor: color }}>
+              <Icon name={icon} className="w-10 h-10" />
             </span>
             <span className="min-w-0">
               <span className="flex items-center gap-2">
                 <span className="font-display font-extrabold text-xl text-ink">{title}</span>
-                <span className="font-hand text-lg" style={{ color }}>{xp}</span>
+                <span className="font-hand text-lg whitespace-nowrap" style={{ color }}>{xp}</span>
               </span>
               <span className="block text-sm text-slate-600 leading-snug">{desc}</span>
             </span>
@@ -162,7 +163,7 @@ export function ThinkingHub({ grade, attempts, onStart, onBrowseTrack, record, r
               <span className="absolute -top-3 -left-2 w-8 h-8 rounded-full bg-chalk text-white font-display font-extrabold flex items-center justify-center border-2 border-white">
                 {i + 1}
               </span>
-              <div className="text-2xl text-right">{s.emoji}</div>
+              <div className="text-right"><Icon name={s.icon} className="w-8 h-8" /></div>
               <div className="font-display font-bold text-[15px] text-ink leading-tight">{s.title}</div>
               <p className="text-xs text-slate-500 mt-0.5">{s.desc}</p>
             </li>
@@ -174,17 +175,19 @@ export function ThinkingHub({ grade, attempts, onStart, onBrowseTrack, record, r
       <section className="grid sm:grid-cols-2 gap-3">
         {(
           [
-            ['archimedes', '🏛️', 'Đề Toán tư duy Archimedes', 'Bồi dưỡng HSG, ôn thi lớp 6 CLC'],
-            ['timo', '🌏', 'Toán TIMO song ngữ', 'Logic, số học, hình học, tổ hợp'],
+            ['archimedes', 'Đề Toán tư duy Archimedes', 'Bồi dưỡng HSG, ôn thi lớp 6 CLC'],
+            ['timo', 'Toán TIMO song ngữ', 'Logic, số học, hình học, tổ hợp'],
           ] as const
-        ).map(([track, emoji, title, desc]) => (
+        ).map(([track, title, desc]) => (
           <button
             key={track}
             type="button"
             onClick={() => onBrowseTrack(track)}
             className="btn3d btn3d-white text-left px-4 py-3 flex items-center gap-3"
           >
-            <span className="text-3xl">{emoji}</span>
+            <span className="w-11 h-11 rounded-xl flex items-center justify-center text-white shrink-0" style={{ background: TRACK_COLOR[track] }}>
+              <SubjectGlyph track={track} className="w-8 h-8" />
+            </span>
             <span className="flex-1 min-w-0">
               <span className="block font-display font-bold text-base text-ink leading-tight">{title}</span>
               <span className="block text-xs text-slate-500">{desc}</span>

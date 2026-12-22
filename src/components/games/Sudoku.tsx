@@ -1,3 +1,4 @@
+import { Mascot } from '../Mascot';
 import { useMemo, useState } from 'react';
 import { Eraser, RefreshCw } from 'lucide-react';
 import type { Grade } from '../../types/exam';
@@ -116,7 +117,7 @@ export function Sudoku({ grade, onSolved }: SudokuProps) {
             onClick={() => setUseSymbols((s) => !s)}
             className="px-3 py-2 rounded-xl border-2 border-slate-200 bg-white text-xs font-extrabold text-slate-600 hover:border-violet-300 cursor-pointer"
           >
-            {useSymbols ? '🔢 Dùng số' : '🍎 Dùng hình'}
+            {useSymbols ? 'Dùng số' : 'Dùng hình trái cây'}
           </button>
           <button
             type="button"
@@ -172,7 +173,7 @@ export function Sudoku({ grade, onSolved }: SudokuProps) {
 
       {solved ? (
         <div className="text-center p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-300 animate-pop">
-          <div className="text-4xl">🧩🎉</div>
+          <Mascot size={110} mood="cheer" />
           <p className="font-display font-extrabold text-lg text-emerald-700">Tuyệt vời! Con đã giải xong bảng Sudoku! +30 XP</p>
           <button type="button" onClick={newPuzzle} className="mt-2 px-5 py-2.5 rounded-xl bg-emerald-500 text-white font-extrabold text-sm cursor-pointer">
             Chơi bảng khác

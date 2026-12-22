@@ -2,9 +2,9 @@ import { useMemo, useState } from 'react';
 import { Zap } from 'lucide-react';
 import { generateQuickPractice } from '../data/examRegistry';
 import { QUICK_NAMES, makeQuickId, parseQuickId, type QuickSubject } from '../data/quickPracticeBuilder';
-import type { ExamAttempt, ExamPaper, Grade } from '../types/exam';
+import type { ExamAttempt, ExamPaper, ExamTrack, Grade } from '../types/exam';
 import { percentOf, scale10, starsFor } from '../utils/score';
-import { Stars } from './ExamCard';
+import { Icon, Stars, SubjectGlyph } from '../art/Icons';
 
 interface QuickPracticeHubProps {
   defaultGrade: Grade;
@@ -12,24 +12,24 @@ interface QuickPracticeHubProps {
   onStart: (exam: ExamPaper) => void;
 }
 
-const SUBJECTS: { key: QuickSubject; emoji: string; title: string; desc: string; gradient: string }[] = [
+const SUBJECTS: { key: QuickSubject; track: ExamTrack; title: string; desc: string; gradient: string }[] = [
   {
     key: 'math',
-    emoji: '🔢',
+    track: 'moet-math',
     title: 'Toán',
     desc: 'Tính nhẩm, đặt tính, toán có lời văn — mỗi lần một đề mới!',
     gradient: 'btn3d-sun',
   },
   {
     key: 'vi',
-    emoji: '📖',
+    track: 'moet-vietnamese',
     title: 'Tiếng Việt',
     desc: 'Chính tả, từ loại, từ trái nghĩa, thành ngữ.',
     gradient: 'btn3d-pen',
   },
   {
     key: 'en',
-    emoji: '🔤',
+    track: 'english',
     title: 'Tiếng Anh',
     desc: 'Nghe, từ vựng, ngữ pháp, đọc hiểu — trộn ngẫu nhiên.',
     gradient: 'btn3d-sky',
@@ -71,7 +71,7 @@ export function QuickPracticeHub({ defaultGrade, attempts, onStart }: QuickPract
     <div className="space-y-4">
       <section className="sheet p-5">
         <div className="flex items-center gap-3">
-          <div className="w-12 h-12 shrink-0 rounded-xl bg-sun flex items-center justify-center -rotate-6"><span className="text-2xl leading-none">⚡</span></div>
+          <div className="w-12 h-12 shrink-0 rounded-xl bg-[#fff4d6] flex items-center justify-center -rotate-6"><Icon name="bolt" className="w-8 h-8" /></div>
           <div>
             <h2 className="font-display font-extrabold text-xl text-slate-800">Luyện nhanh 10 câu</h2>
             <p className="text-sm text-slate-500">Chọn đáp án là biết ngay đúng hay sai. Luyện bao nhiêu đề cũng được!</p>
@@ -95,7 +95,7 @@ export function QuickPracticeHub({ defaultGrade, attempts, onStart }: QuickPract
           ))}
         </div>
 
-        <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
           {SUBJECTS.map((s) => (
             <button
               key={s.key}
@@ -103,7 +103,7 @@ export function QuickPracticeHub({ defaultGrade, attempts, onStart }: QuickPract
               onClick={() => start(s.key)}
               className={`btn3d ${s.gradient} text-left p-5`}
             >
-              <div className="text-4xl">{s.emoji}</div>
+              <SubjectGlyph track={s.track} className="w-14 h-14 -ml-1" />
               <div className="font-display font-extrabold text-2xl mt-1">{s.title} lớp {grade}</div>
               <p className="text-sm opacity-90 mt-1">{s.desc}</p>
               <span className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/30 font-display font-bold text-sm">
@@ -117,7 +117,7 @@ export function QuickPracticeHub({ defaultGrade, attempts, onStart }: QuickPract
       {recent.length > 0 && (
         <section className="sheet p-5 ">
           <h3 className="font-display font-extrabold text-base text-slate-800 mb-3">
-            📜 Các đề luyện nhanh gần đây • Lớp {grade}
+            Các đề luyện nhanh gần đây • Lớp {grade}
           </h3>
           <div className="space-y-2">
             {recent.map(({ a, parsed }) => {
@@ -138,13 +138,13 @@ export function QuickPracticeHub({ defaultGrade, attempts, onStart }: QuickPract
                   </span>
                   {done ? (
                     <span className="flex items-center gap-2">
-                      <Stars count={starsFor(pct)} className="text-xs" />
+                      <Stars count={starsFor(pct)} className="w-4 h-4" />
                       <span className="text-xs font-extrabold text-emerald-700">
                         {scale10(a.score, a.maxAutoScore)}đ
                       </span>
                     </span>
                   ) : (
-                    <span className="text-xs font-bold text-amber-700">✏️ Đang làm</span>
+                    <span className="text-xs font-bold text-amber-700">Đang làm</span>
                   )}
                 </button>
               );

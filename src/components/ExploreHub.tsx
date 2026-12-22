@@ -1,3 +1,4 @@
+import { Icon } from '../art/Icons';
 import { useMemo, useState } from 'react';
 import { ArrowLeft, Send, Volume2 } from 'lucide-react';
 import type { Grade } from '../types/exam';
@@ -37,7 +38,7 @@ function CardDetail({ card, explored, onDone, onBack }: { card: CuriosityCard; e
       <div className="flex items-start gap-3">
         <span className="text-6xl leading-none">{card.emoji}</span>
         <div>
-          <span className="text-[11px] font-extrabold uppercase tracking-wider text-teal-600">{card.subject}</span>
+          <span className="text-xs font-extrabold uppercase tracking-wider text-teal-600">{card.subject}</span>
           <h2 className="font-display font-extrabold text-2xl text-slate-800 leading-tight">{card.question}</h2>
         </div>
       </div>
@@ -45,9 +46,9 @@ function CardDetail({ card, explored, onDone, onBack }: { card: CuriosityCard; e
 
       {card.tryIt && (
         <div className="p-4 rounded-2xl bg-teal-50 border-2 border-dashed border-teal-300">
-          <div className="font-display font-extrabold text-teal-800">🧪 Thử ngay ở nhà</div>
+          <div className="font-display font-extrabold text-teal-800"><Icon name="flask" className="w-5 h-5 mr-1.5 -mt-1" />Thử ngay ở nhà</div>
           <p className="text-sm text-teal-900 mt-1">{card.tryIt}</p>
-          <p className="text-[11px] text-teal-700 mt-1.5">Nhớ làm cùng bố mẹ nhé!</p>
+          <p className="text-xs text-teal-700 mt-1.5">Nhớ làm cùng bố mẹ nhé!</p>
         </div>
       )}
 
@@ -62,7 +63,7 @@ function CardDetail({ card, explored, onDone, onBack }: { card: CuriosityCard; e
       </button>
 
       <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-2">
-        <div className="font-display font-extrabold text-amber-900">❓ Đố con: {card.quiz.q}</div>
+        <div className="font-display font-extrabold text-amber-900">Đố con: {card.quiz.q}</div>
         <div className="grid gap-2">
           {order.map((i) => {
             const state =
@@ -76,7 +77,7 @@ function CardDetail({ card, explored, onDone, onBack }: { card: CuriosityCard; e
         </div>
         {picked !== null && (
           <p className="text-sm font-extrabold text-amber-900">
-            {picked === card.quiz.correct ? '🎉 Đúng rồi!' : '😅 Chưa đúng — đọc lại đoạn trên nhé!'} {!explored && `+${picked === card.quiz.correct ? 15 : 5} XP`}
+            {picked === card.quiz.correct ? 'Đúng rồi!' : 'Chưa đúng — đọc lại đoạn trên nhé!'} {!explored && `+${picked === card.quiz.correct ? 15 : 5} XP`}
           </p>
         )}
       </div>
@@ -222,7 +223,7 @@ export function WonderList({ wonders, onAnswer }: { wonders: Wonder[]; onAnswer?
       {[...wonders].reverse().map((w) => (
         <li key={w.id} className="py-2 border-b border-dashed border-slate-200 last:border-0">
           <div className="font-hand text-xl text-ink leading-snug">{w.text}</div>
-          <div className="text-[10px] text-slate-400">{w.date.split('-').reverse().join('/')}</div>
+          <div className="text-xs text-slate-400">{w.date.split('-').reverse().join('/')}</div>
           {w.answer ? (
             <div className="mt-1 font-hand text-lg text-pen leading-snug">↳ {w.answer}</div>
           ) : onAnswer ? (
@@ -244,7 +245,7 @@ export function WonderList({ wonders, onAnswer }: { wonders: Wonder[]; onAnswer?
               </button>
             </div>
           ) : (
-            <div className="mt-0.5 text-[11px] font-bold text-sun-dark">Chờ bố mẹ trả lời…</div>
+            <div className="mt-0.5 text-xs font-bold text-sun-dark">Chờ bố mẹ trả lời…</div>
           )}
         </li>
       ))}

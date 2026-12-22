@@ -1,3 +1,4 @@
+import type { IconName } from '../art/Icons';
 import type { ExamAttempt } from '../types/exam';
 import type { ActivityKind, LearnerState, VocabCard } from '../types/learner';
 import { percentOf, starsFor } from './score';
@@ -108,7 +109,7 @@ export function isDue(card: VocabCard | undefined): boolean {
 
 export interface Badge {
   id: string;
-  emoji: string;
+  icon: IconName;
   title: string;
   desc: string;
   earned: boolean;
@@ -123,9 +124,9 @@ export function computeBadges(state: LearnerState, attempts: Record<string, Exam
   const brainDone = completed.filter((a) => a.examId.startsWith('brain-')).length;
   const remembered = Object.values(state.vocab).filter((v) => v.box >= 3).length;
 
-  const mk = (id: string, emoji: string, title: string, desc: string, value: number, goal: number): Badge => ({
+  const mk = (id: string, icon: IconName, title: string, desc: string, value: number, goal: number): Badge => ({
     id,
-    emoji,
+    icon,
     title,
     desc,
     earned: value >= goal,
@@ -133,17 +134,17 @@ export function computeBadges(state: LearnerState, attempts: Record<string, Exam
   });
 
   return [
-    mk('first', '🌱', 'Khởi đầu', 'Hoàn thành bài đầu tiên', completed.length, 1),
-    mk('streak3', '🔥', 'Lửa nhỏ', 'Học 3 ngày liên tiếp', best, 3),
-    mk('streak7', '☄️', 'Bền bỉ', 'Học 7 ngày liên tiếp', best, 7),
-    mk('streak30', '👑', 'Nhà vô địch', 'Học 30 ngày liên tiếp', best, 30),
-    mk('perfect', '💯', 'Tuyệt đối', 'Đạt điểm tối đa một bài', perfect ? 1 : 0, 1),
-    mk('brain', '🧠', 'Nhà tư duy', 'Làm 7 thử thách tư duy mỗi ngày', brainDone, 7),
-    mk('sudoku', '🧩', 'Vua Sudoku', 'Giải 10 bảng Sudoku', c('sudoku'), 10),
-    mk('target', '🎯', 'Thần tính nhẩm', 'Giải 15 câu Tìm đích số', c('target'), 15),
-    mk('words', '📚', 'Mọt từ vựng', 'Nhớ chắc 50 từ tiếng Anh', remembered, 50),
-    mk('speak', '🗣️', 'Phát âm chuẩn', '20 lần nói đúng tiếng Anh', c('speak'), 20),
-    mk('spell', '🐝', 'Ong đánh vần', 'Đánh vần đúng 30 từ', c('spell'), 30),
-    mk('explore', '🔭', 'Nhà thám hiểm', 'Khám phá 15 điều thú vị', state.explored.length, 15),
+    mk('first', 'sprout', 'Khởi đầu', 'Hoàn thành bài đầu tiên', completed.length, 1),
+    mk('streak3', 'flame', 'Lửa nhỏ', 'Học 3 ngày liên tiếp', best, 3),
+    mk('streak7', 'comet', 'Bền bỉ', 'Học 7 ngày liên tiếp', best, 7),
+    mk('streak30', 'crown', 'Nhà vô địch', 'Học 30 ngày liên tiếp', best, 30),
+    mk('perfect', 'perfect', 'Tuyệt đối', 'Đạt điểm tối đa một bài', perfect ? 1 : 0, 1),
+    mk('brain', 'bulb', 'Nhà tư duy', 'Làm 7 thử thách tư duy mỗi ngày', brainDone, 7),
+    mk('sudoku', 'sudoku', 'Vua Sudoku', 'Giải 10 bảng Sudoku', c('sudoku'), 10),
+    mk('target', 'target', 'Thần tính nhẩm', 'Giải 15 câu Tìm đích số', c('target'), 15),
+    mk('words', 'books', 'Mọt từ vựng', 'Nhớ chắc 50 từ tiếng Anh', remembered, 50),
+    mk('speak', 'speech', 'Phát âm chuẩn', '20 lần nói đúng tiếng Anh', c('speak'), 20),
+    mk('spell', 'bee', 'Ong đánh vần', 'Đánh vần đúng 30 từ', c('spell'), 30),
+    mk('explore', 'telescope', 'Nhà thám hiểm', 'Khám phá 15 điều thú vị', state.explored.length, 15),
   ];
 }

@@ -114,7 +114,7 @@ export const DiagramRenderer: React.FC<DiagramRendererProps> = ({ spec }) => {
               const tx = 70 + 44 * Math.cos(ang);
               const ty = 74 + 44 * Math.sin(ang);
               return (
-                <text key={num} x={tx} y={ty} textAnchor="middle" className="fill-slate-700 text-[11px] font-bold">
+                <text key={num} x={tx} y={ty} textAnchor="middle" className="fill-slate-700 text-xs font-bold">
                   {num}
                 </text>
               );
@@ -161,8 +161,8 @@ export const DiagramRenderer: React.FC<DiagramRendererProps> = ({ spec }) => {
             <text x="120" y="14" textAnchor="middle" className="fill-violet-900 text-[12px] font-bold">A</text>
             <text x="23" y="146" textAnchor="middle" className="fill-violet-900 text-[12px] font-bold">B</text>
             <text x="236" y="146" textAnchor="middle" className="fill-violet-900 text-[12px] font-bold">C</text>
-            <text x="76" y="58" textAnchor="middle" className="fill-violet-800 text-[11px] font-bold">M ({spec.amRatio})</text>
-            <text x="172" y="48" textAnchor="middle" className="fill-violet-800 text-[11px] font-bold">N ({spec.anRatio})</text>
+            <text x="76" y="58" textAnchor="middle" className="fill-violet-800 text-xs font-bold">M ({spec.amRatio})</text>
+            <text x="172" y="48" textAnchor="middle" className="fill-violet-800 text-xs font-bold">N ({spec.anRatio})</text>
           </svg>
         </div>
       );

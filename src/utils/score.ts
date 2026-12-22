@@ -27,11 +27,11 @@ export function starsFor(pct: number): number {
   return 0;
 }
 
-export function cheerFor(pct: number): { emoji: string; title: string; message: string } {
-  if (pct >= 90) return { emoji: '🏆', title: 'Xuất sắc!', message: 'Con giỏi quá! Hãy thử sức với đề khó hơn nhé!' };
-  if (pct >= 70) return { emoji: '🎉', title: 'Giỏi lắm!', message: 'Gần đạt điểm tối đa rồi! Xem lại vài câu sai là hoàn hảo.' };
-  if (pct >= 50) return { emoji: '👍', title: 'Khá tốt!', message: 'Con đã nắm được bài. Luyện thêm chút nữa sẽ giỏi hơn!' };
-  return { emoji: '💪', title: 'Cố lên nào!', message: 'Đọc kỹ lời giải rồi làm lại câu sai, con sẽ tiến bộ nhanh thôi!' };
+export function cheerFor(pct: number): { title: string; message: string } {
+  if (pct >= 90) return { title: 'Xuất sắc!', message: 'Con giỏi quá! Hãy thử sức với đề khó hơn nhé!' };
+  if (pct >= 70) return { title: 'Giỏi lắm!', message: 'Gần đạt điểm tối đa rồi! Xem lại vài câu sai là hoàn hảo.' };
+  if (pct >= 50) return { title: 'Khá tốt!', message: 'Con đã nắm được bài. Luyện thêm chút nữa sẽ giỏi hơn!' };
+  return { title: 'Cố lên nào!', message: 'Đọc kỹ lời giải rồi làm lại câu sai, con sẽ tiến bộ nhanh thôi!' };
 }
 
 const VIETNAMESE_CHARS = /[ăâđêôơưàáạảãầấậẩẫằắặẳẵèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i;

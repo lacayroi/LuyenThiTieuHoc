@@ -9,14 +9,15 @@
 
 ## Tính năng
 
-- **Hôm nay**: chuỗi ngày học 🔥, XP và mục tiêu mỗi ngày, 4 nhiệm vụ hằng ngày, 12 huy hiệu, gợi ý bài tiếp theo theo bộ sách, **Sổ lỗi sai** (ôn lại đúng câu từng sai), **Góc phụ huynh** (XP 7 ngày, điểm mạnh/yếu theo chủ đề, trả lời câu hỏi của con).
-- **Tư duy**: Thử thách tư duy mỗi ngày (5 câu đố sinh theo ngày, có **gợi ý từng bước**), Sudoku mini 4×4/6×6, trò Tìm đích số, 4 bước giải toán.
+- **Hôm nay**: chuỗi ngày học, XP và mục tiêu mỗi ngày, 4 nhiệm vụ hằng ngày, 12 huy hiệu, gợi ý bài tiếp theo theo bộ sách, **Sổ lỗi sai** (ôn lại đúng câu từng sai), **12 bạn đồng hành** mở khoá bằng sao, làm tiếp bài đang dở, **Góc phụ huynh** (XP 7 ngày, điểm mạnh/yếu theo chủ đề, trả lời câu hỏi của con).
+- **Tư duy**: Thử thách tư duy mỗi ngày (5 câu đố sinh theo ngày, có **gợi ý từng bước**), Sudoku mini 4×4/6×6, Tìm đích số, **Đua tính nhanh** 60 giây, 4 bước giải toán.
 - **Góc Tiếng Anh**: 160 từ theo 20 chủ đề lớp 2–5, thẻ từ lặp lại ngắt quãng (Leitner), Nghe & chọn hình, Ong đánh vần, **Luyện nói có chấm phát âm** (Web Speech API; Chrome/Edge/Safari iOS), mẫu câu mỗi ngày.
 - **Khám phá – Em có biết?**: 24 thẻ "Vì sao?" (Tự nhiên, Khoa học, Vũ trụ, Việt Nam…), thí nghiệm nhỏ ở nhà, từ tiếng Anh và câu đố; Sổ câu hỏi "Vì sao?" để bố mẹ trả lời.
 - **Kho đề thi** lọc theo lớp, môn, bộ sách, trạng thái làm bài; có tìm kiếm.
 - **Tiếng Anh lớp 2–5**: 8 đề cuối kỳ I & II (nghe 🔊 bằng giọng đọc có sẵn của máy, từ vựng, ngữ pháp, đọc hiểu).
-- **Luyện nhanh 10 câu** không giới hạn: Toán sinh số theo từng lớp, Tiếng Anh rút ngẫu nhiên từ ngân hàng đề.
+- **Luyện nhanh 10 câu** không giới hạn: Toán sinh số theo từng lớp, **Tiếng Việt** (chính tả, từ loại, từ trái nghĩa, thành ngữ), Tiếng Anh rút ngẫu nhiên từ ngân hàng đề.
 - **Chấm ngay từng câu** (bật/tắt trong lúc làm bài) và **màn hình kết quả** hiện ngay khi nộp bài: điểm, số sao ⭐, lời động viên.
+- **Màn làm bài gọn cho iPad**: bàn phím số ngay trên trang, nút đọc câu hỏi (khi máy có giọng đọc), mục Tuỳ chọn để bật/tắt chấm ngay, âm thanh, tính giờ, bản dịch.
 - **Làm bài có đếm giờ**, đánh dấu câu, nộp bài, chấm điểm tự động, xem lời giải chi tiết, làm lại câu sai hoặc thi lại.
 - **Thi mô phỏng TIMO Vòng Quốc gia 2026–2027** (khối 2–5):
   - đề chuẩn mô phỏng theo từng khối;
@@ -87,6 +88,7 @@ Chạy thử bản desktop không đóng gói: `npm run electron:dev`.
 src/App.tsx                    màn hình chính, bộ lọc, danh sách đề
 src/components/MockExamHub.tsx khối thi mô phỏng TIMO (nhiều đề, đề ghép, đề các năm trước)
 src/components/ExamRunner.tsx  làm bài, chấm điểm, lời giải
+src/art/                       nhân vật và biểu tượng vẽ bằng SVG
 src/data/exams/*.ts            ngân hàng đề
 src/data/examRegistry.ts       gom đề, hàm chấm đáp án, kiểm tra quy chế
 src/data/mockExamBuilder.ts    sinh đề ghép ngẫu nhiên theo mã đề

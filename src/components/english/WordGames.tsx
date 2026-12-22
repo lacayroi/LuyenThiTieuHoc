@@ -1,3 +1,5 @@
+import { Mascot } from '../Mascot';
+import { Icon } from '../../art/Icons';
 import { useEffect, useMemo, useState } from 'react';
 import { Mic, RefreshCw, Volume2 } from 'lucide-react';
 import type { VocabWord } from '../../data/englishVocab';
@@ -20,7 +22,7 @@ function Finished({ score, total, onAgain, onExit }: { score: number; total: num
   }, []);
   return (
     <div className="text-center py-6 space-y-3 animate-pop">
-      <div className="text-6xl">{score === total ? '🏆' : score >= total / 2 ? '🎉' : '💪'}</div>
+      <Mascot size={120} mood={score >= total / 2 ? 'cheer' : 'happy'} />
       <h3 className="font-display font-extrabold text-2xl text-fuchsia-600">
         Đúng {score}/{total}!
       </h3>
@@ -90,7 +92,7 @@ export function ListenPick({ words, onCorrect, onExit }: { words: VocabWord[]; o
         <span>
           Câu {round + 1}/{total}
         </span>
-        <span>⭐ {score}</span>
+        <span className="inline-flex items-center gap-1"><Icon name="star" className="w-4 h-4" /> {score}</span>
       </div>
       <div className="flex flex-col items-center gap-2">
         <button
@@ -221,7 +223,7 @@ export function SpellingBee({ words, withDecoys, onCorrect, onExit }: { words: V
         <span>
           Từ {round + 1}/{total}
         </span>
-        <span>🐝 {score}</span>
+        <span className="inline-flex items-center gap-1"><Icon name="bee" className="w-5 h-5" /> {score}</span>
       </div>
       <div className="text-center space-y-1">
         <div className="text-7xl">{word.emoji}</div>
@@ -270,7 +272,7 @@ export function SpellingBee({ words, withDecoys, onCorrect, onExit }: { words: V
       {(result === 'right' || result === 'reveal') && (
         <div className="text-center space-y-2">
           <p className={`font-display font-extrabold text-lg ${result === 'right' ? 'text-emerald-600' : 'text-amber-600'}`}>
-            {result === 'right' ? '🎉 Chính xác!' : `Từ đúng là: ${word.en}`}
+            {result === 'right' ? 'Chính xác!' : `Từ đúng là: ${word.en}`}
           </p>
           <button type="button" onClick={next} className="px-6 py-3 rounded-2xl bg-sky-500 text-white font-extrabold cursor-pointer">
             {round + 1 >= total ? 'Xem kết quả' : 'Từ tiếp theo →'}
@@ -354,7 +356,7 @@ export function SpeakPractice({ items, onGood, onExit }: { items: { text: string
         <span>
           Câu {round + 1}/{total}
         </span>
-        <span>🗣️ {good}</span>
+        <span className="inline-flex items-center gap-1"><Icon name="speech" className="w-4 h-4" /> {good}</span>
       </div>
 
       <div className="rounded-[2rem] bg-white border-4 border-fuchsia-200 p-6 text-center space-y-2">
@@ -410,7 +412,7 @@ export function SpeakPractice({ items, onGood, onExit }: { items: { text: string
         )}
       </div>
 
-      {listening && <p className="text-center text-sm font-bold text-rose-600">🎙️ Đang nghe… con nói đi!</p>}
+      {listening && <p className="text-center text-sm font-bold text-rose-600">Đang nghe… con nói đi!</p>}
       {!supported && (
         <p className="text-center text-xs text-slate-500">
           Trình duyệt này chưa hỗ trợ chấm phát âm. Con bấm "Nghe mẫu", nói to theo 3 lần rồi bấm "Con đã nói theo". (Chấm tự động chạy trên Chrome, Edge, Safari iOS.)
@@ -445,7 +447,7 @@ export function SpeakPractice({ items, onGood, onExit }: { items: { text: string
             Máy nghe được: <i>“{heard}”</i>
           </p>
           <p className="font-extrabold text-slate-700">
-            {score >= 90 ? 'Phát âm rất chuẩn! 🎉' : score >= 60 ? 'Tốt lắm! Từ màu đỏ cần nói rõ hơn.' : 'Nghe mẫu thêm lần nữa rồi thử lại nhé!'}
+            {score >= 90 ? 'Phát âm rất chuẩn!' : score >= 60 ? 'Tốt lắm! Từ màu đỏ cần nói rõ hơn.' : 'Nghe mẫu thêm lần nữa rồi thử lại nhé!'}
           </p>
           <div className="flex justify-center gap-2">
             <button type="button" onClick={speak} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-extrabold text-sm cursor-pointer">

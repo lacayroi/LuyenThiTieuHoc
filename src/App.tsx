@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpenText, ChevronRight, Languages, Puzzle, Search, SlidersHorizontal, Sun, Telescope } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { ALL_EXAMS } from './data/examRegistry';
+import { ALL_EXAMS, generateQuickPractice } from './data/examRegistry';
 import { parseQuickId } from './data/quickPracticeBuilder';
 import type {
   ExamAttempt,
@@ -12,7 +12,7 @@ import type {
   TextbookSeries,
 } from './types/exam';
 import { TEXTBOOK_LABELS } from './types/exam';
-import { ExamCard } from './components/ExamCard';
+import { ExamCard, TRACK_COLOR } from './components/ExamCard';
 import { DocumentViewer } from './components/DocumentViewer';
 import { ProfileModal } from './components/ProfileModal';
 import { ExamRunner } from './components/ExamRunner';
@@ -21,12 +21,14 @@ import { QuickPracticeHub, newQuickExam } from './components/QuickPracticeHub';
 import { EMPTY_LEARNER, type ActivityKind, type LearnerState } from './types/learner';
 import { applyActivity, currentStreak, dateKey, reviewCard, starsByPaper, xpForAttempt } from './utils/learner';
 import { analyzeAttempts, buildReviewPaper, fixedMistakeKeys, isReviewPaper } from './utils/mistakes';
-import { parseBrainId } from './data/brainBuilder';
+import { buildBrainChallenge, parseBrainId } from './data/brainBuilder';
 import { TodayHub, type HubTab } from './components/TodayHub';
 import { ThinkingHub } from './components/ThinkingHub';
 import { EnglishHub } from './components/EnglishHub';
 import { ExploreHub } from './components/ExploreHub';
-import { Mascot, MascotSays } from './components/Mascot';
+import { Mascot, MascotSays, PetContext } from './components/Mascot';
+import { Icon, SubjectGlyph } from './art/Icons';
+import { activePet } from './data/pets';
 
 const STORAGE_PROFILE_KEY = 'timo_edu_profile_v1';
 const STORAGE_ATTEMPTS_KEY = 'timo_edu_attempts_v1';
@@ -55,13 +57,13 @@ const LEARN_TABS: [Tab, string][] = [
   ['docs', 'Tài liệu'],
 ];
 
-const SUBJECT_TILES: { key: ExamTrack | 'all'; emoji: string; label: string; tile: string; active: string }[] = [
-  { key: 'all', emoji: '🌈', label: 'Tất cả', tile: 'bg-white border-slate-200', active: 'bg-ink border-ink text-white' },
-  { key: 'moet-math', emoji: '🔢', label: 'Toán', tile: 'bg-orange-50 border-orange-200', active: 'bg-[#f2711c] border-[#c95a12] text-white' },
-  { key: 'moet-vietnamese', emoji: '📖', label: 'Tiếng Việt', tile: 'bg-rose-50 border-rose-200', active: 'bg-pen border-pen-dark text-white' },
-  { key: 'english', emoji: '🔤', label: 'Tiếng Anh', tile: 'bg-blue-50 border-blue-200', active: 'bg-sky border-sky-dark text-white' },
-  { key: 'timo', emoji: '🌏', label: 'Toán TIMO', tile: 'bg-teal-50 border-teal-200', active: 'bg-[#0e8fa3] border-[#0b6f7f] text-white' },
-  { key: 'archimedes', emoji: '🧠', label: 'Tư duy', tile: 'bg-emerald-50 border-emerald-200', active: 'bg-chalk border-chalk-dark text-white' },
+const SUBJECT_TILES: { key: ExamTrack | 'all'; label: string; tile: string; active: string }[] = [
+  { key: 'all', label: 'Tất cả', tile: 'bg-white border-slate-200', active: 'bg-ink border-ink text-white' },
+  { key: 'moet-math', label: 'Toán', tile: 'bg-orange-50 border-orange-200', active: 'bg-[#f2711c] border-[#c95a12] text-white' },
+  { key: 'moet-vietnamese', label: 'Tiếng Việt', tile: 'bg-rose-50 border-rose-200', active: 'bg-pen border-pen-dark text-white' },
+  { key: 'english', label: 'Tiếng Anh', tile: 'bg-blue-50 border-blue-200', active: 'bg-sky border-sky-dark text-white' },
+  { key: 'timo', label: 'Toán TIMO', tile: 'bg-teal-50 border-teal-200', active: 'bg-[#0e8fa3] border-[#0b6f7f] text-white' },
+  { key: 'archimedes', label: 'Tư duy', tile: 'bg-emerald-50 border-emerald-200', active: 'bg-chalk border-chalk-dark text-white' },
 ];
 
 const GREETINGS = ['Hôm nay mình học gì nào?', 'Sẵn sàng chinh phục đề mới chưa?', 'Mỗi ngày một đề, giỏi lên từng ngày!'];
@@ -104,6 +106,7 @@ export function App() {
   const [statusFilter, setStatusFilter] = useState<'all' | 'todo' | 'done'>('all');
 
   const [activeExam, setActiveExam] = useState<ExamPaper | null>(null);
+  const [showFilters, setShowFilters] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
   const [greeting] = useState(() => GREETINGS[Math.floor(Math.random() * GREETINGS.length)]);
@@ -229,35 +232,30 @@ export function App() {
     return [
       {
         id: 'hk1',
-        emoji: '🍂',
         title: 'Đề thi Học kỳ I',
         subtitle: 'Giữa kỳ I & Cuối kỳ I môn Toán, Tiếng Việt theo đúng bộ sách đang học',
         items: filteredExams.filter((e) => isMoet(e) && (e.term === 'gk1' || e.term === 'hk1')),
       },
       {
         id: 'hk2',
-        emoji: '🌸',
         title: 'Đề thi Học kỳ II',
         subtitle: 'Giữa kỳ II & Cuối kỳ II môn Toán, Tiếng Việt theo chuẩn GDPT 2018',
         items: filteredExams.filter((e) => isMoet(e) && (e.term === 'gk2' || e.term === 'hk2')),
       },
       {
         id: 'english',
-        emoji: '🔤',
         title: 'Tiếng Anh tiểu học',
-        subtitle: 'Nghe 🎧 • Từ vựng • Ngữ pháp • Đọc hiểu — đề cuối kỳ I & II lớp 2–5',
+        subtitle: 'Nghe • Từ vựng • Ngữ pháp • Đọc hiểu — đề cuối kỳ I & II lớp 2–5',
         items: filteredExams.filter((e) => e.track === 'english'),
       },
       {
         id: 'timo',
-        emoji: '🌏',
         title: 'Toán Tư Duy Tiếng Anh • TIMO',
         subtitle: 'Logical Thinking, Arithmetic, Number Theory, Geometry, Combinatorics',
         items: filteredExams.filter((e) => e.track === 'timo'),
       },
       {
         id: 'archimedes',
-        emoji: '🧠',
         title: 'Toán Tư Duy Nâng Cao • Archimedes',
         subtitle: 'Bồi dưỡng học sinh giỏi & ôn thi vào lớp 6 chất lượng cao',
         items: filteredExams.filter((e) => e.track === 'archimedes'),
@@ -266,7 +264,26 @@ export function App() {
   }, [filteredExams]);
 
   const totalStars = Object.values(paperStars).reduce((sum, n) => sum + n, 0);
+  const pet = activePet(learner.pet, totalStars);
   const streak = currentStreak(learner);
+
+  // The paper the child left unfinished most recently, if it can still be opened.
+  const unfinished = useMemo(() => {
+    const open = Object.values(attempts)
+      .filter((a) => a.status === 'in-progress' && Object.values(a.answers).some((v) => v.trim() !== ''))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    for (const a of open) {
+      const quick = parseQuickId(a.examId);
+      const brain = parseBrainId(a.examId);
+      const exam = quick
+        ? generateQuickPractice(quick.subject, quick.grade, quick.seed)
+        : brain
+        ? buildBrainChallenge(brain.grade, brain.day)
+        : ALL_EXAMS.find((e) => e.id === a.examId);
+      if (exam) return { exam, answered: Object.values(a.answers).filter((v) => v.trim() !== '').length };
+    }
+    return null;
+  }, [attempts]);
   const todayXp = learner.activity[dateKey()]?.xp ?? 0;
   const firstName = profile.name.trim().split(/\s+/).slice(-1)[0] || 'con';
 
@@ -280,14 +297,16 @@ export function App() {
 
   if (activeExam) {
     return (
-      <ExamRunner
-        key={activeExam.id}
-        exam={activeExam}
-        existingAttempt={attempts[activeExam.id]}
-        onSaveAttempt={handleSaveAttempt}
-        onExit={() => setActiveExam(null)}
-        onNextQuick={parseQuickId(activeExam.id) ? startNextQuick : undefined}
-      />
+      <PetContext.Provider value={pet.id}>
+        <ExamRunner
+          key={activeExam.id}
+          exam={activeExam}
+          existingAttempt={attempts[activeExam.id]}
+          onSaveAttempt={handleSaveAttempt}
+          onExit={() => setActiveExam(null)}
+          onNextQuick={parseQuickId(activeExam.id) ? startNextQuick : undefined}
+        />
+      </PetContext.Provider>
     );
   }
 
@@ -303,11 +322,12 @@ export function App() {
     selectedTrack === 'all' || selectedTrack === 'moet-math' || selectedTrack === 'moet-vietnamese';
 
   return (
+    <PetContext.Provider value={pet.id}>
     <div className="min-h-screen kid-bg lg:pl-60">
       {/* Desktop / iPad landscape: left rail like Duolingo web */}
       <aside className="hidden lg:flex fixed inset-y-0 left-0 z-30 w-60 flex-col gap-1 border-r-2 border-line bg-paper px-3 py-5">
         <div className="flex items-center gap-2 px-2 mb-5">
-          <Mascot size={44} />
+          <Mascot size={52} id="owl" />
           <div className="leading-none">
             <div className="font-display font-extrabold text-xl text-ink">Cú Tí học bài</div>
             <div className="font-hand text-base text-slate-500">vở ô li của {firstName}</div>
@@ -343,7 +363,7 @@ export function App() {
       {/* Top status bar */}
       <header className="sticky top-0 z-20 bg-paper/95 backdrop-blur-sm border-b-2 border-line pt-safe">
         <div className="max-w-4xl mx-auto px-4 h-14 flex items-center gap-2">
-          <Mascot size={36} className="lg:hidden shrink-0" />
+          <Mascot size={42} className="lg:hidden" />
           <button
             type="button"
             onClick={() => setShowProfileModal(true)}
@@ -358,14 +378,14 @@ export function App() {
           </div>
           <div className="ml-auto flex items-center gap-0.5 sm:gap-3 font-display font-extrabold text-base whitespace-nowrap">
             <span className="flex items-center gap-1 px-1.5" title="Ngày học liên tiếp" style={{ color: streak.doneToday ? '#f2711c' : 'var(--color-slate-400)' }}>
-              <span className={streak.doneToday ? '' : 'grayscale opacity-60'}>🔥</span>
+              <Icon name="flame" className={`w-6 h-6 ${streak.doneToday ? '' : 'grayscale opacity-60'}`} />
               {streak.days}
             </span>
             <span className="flex items-center gap-1 px-1.5 text-sun-dark" title="Ngôi sao">
-              ⭐ {totalStars}
+              <Icon name="star" className="w-6 h-6" /> {totalStars}
             </span>
             <span className="flex items-center gap-1 px-1.5 text-sky" title="XP hôm nay">
-              ⚡ {todayXp}
+              <Icon name="bolt" className="w-6 h-6" /> {todayXp}
             </span>
           </div>
         </div>
@@ -373,7 +393,7 @@ export function App() {
 
       <main className="max-w-4xl mx-auto px-4 pt-5 pb-28 lg:pb-14 space-y-5 relative">
         {activeTab === 'today' && (
-          <MascotSays size={64}>
+          <MascotSays size={92} mood="cheer">
             Chào {firstName}! {greeting}
           </MascotSays>
         )}
@@ -410,6 +430,11 @@ export function App() {
             onStart={setActiveExam}
             onStartReview={startReview}
             goTab={goTab}
+            stars={totalStars}
+            petId={pet.id}
+            onChoosePet={(id) => setLearner((prev) => ({ ...prev, pet: id }))}
+            unfinished={unfinished}
+            paperStars={paperStars}
             onAnswerWonder={(id, answer) =>
               setLearner((prev) => ({ ...prev, wonders: prev.wonders.map((w) => (w.id === id ? { ...w, answer } : w)) }))
             }
@@ -517,17 +542,32 @@ export function App() {
                         selectedTrack === t.key ? `${t.active} shadow-[0_3px_0_0_rgb(0_0_0/0.18)]` : `${t.tile} text-slate-700 shadow-sm`
                       }`}
                     >
-                      <span className="text-3xl leading-none">{t.emoji}</span>
+                      {t.key === 'all' ? (
+                        <Icon name="books" className="w-9 h-9" />
+                      ) : (
+                        <span style={selectedTrack === t.key ? undefined : { color: TRACK_COLOR[t.key] }}>
+                          <SubjectGlyph track={t.key} className="w-9 h-9" />
+                        </span>
+                      )}
                       <span className="text-sm font-display font-bold">{t.label}</span>
                     </button>
                   ))}
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-slate-100 space-y-2.5">
+              <button
+                type="button"
+                onClick={() => setShowFilters((v) => !v)}
+                aria-expanded={showFilters}
+                className="sm:hidden inline-flex items-center gap-1.5 text-sm font-display font-bold text-slate-600 cursor-pointer"
+              >
+                <SlidersHorizontal className="w-4 h-4" /> {showFilters ? 'Ẩn bớt' : 'Lọc thêm, tìm đề'}
+              </button>
+
+              <div className={`${showFilters ? '' : 'hidden sm:block'} pt-3 border-t border-slate-100 space-y-2.5`}>
                 {showTextbookFilter && (
                   <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2">
-                    <span className="sm:w-24 shrink-0 whitespace-nowrap text-xs font-bold text-slate-500">📚 Bộ sách</span>
+                    <span className="sm:w-24 shrink-0 whitespace-nowrap text-xs font-bold text-slate-500">Bộ sách</span>
                     <div className="flex flex-wrap gap-1.5">
                       {(['all', 'kntt', 'ctst', 'cd'] as const).map((tb) => (
                         <button
@@ -549,7 +589,7 @@ export function App() {
 
                 <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
                   <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2">
-                    <span className="sm:w-24 shrink-0 whitespace-nowrap text-xs font-bold text-slate-500">✅ Trạng thái</span>
+                    <span className="sm:w-24 shrink-0 whitespace-nowrap text-xs font-bold text-slate-500">Trạng thái</span>
                     <div className="grid grid-cols-3 sm:inline-flex p-1 rounded-xl bg-slate-100">
                       {(
                         [
@@ -598,7 +638,7 @@ export function App() {
                   onClick={() => setActiveTab('quick')}
                   className="btn3d btn3d-sun text-left px-4 py-3 flex items-center gap-3"
                 >
-                  <span className="w-11 h-11 shrink-0 rounded-xl bg-white/50 flex items-center justify-center text-2xl">⚡</span>
+                  <span className="w-11 h-11 shrink-0 rounded-xl bg-white/50 flex items-center justify-center "><Icon name="bolt" className="w-7 h-7" /></span>
                   <span className="flex-1 min-w-0">
                     <span className="block font-display font-extrabold text-base text-amber-950 leading-tight">Luyện nhanh 10 câu</span>
                     <span className="block text-xs text-amber-900">Toán, Tiếng Việt, Tiếng Anh • biết kết quả ngay</span>
@@ -612,7 +652,7 @@ export function App() {
                     onClick={() => setSelectedTrack('timo')}
                     className="btn3d btn3d-white text-left px-4 py-3 flex items-center gap-3"
                   >
-                    <span className="w-11 h-11 shrink-0 rounded-2xl bg-sky-100 flex items-center justify-center text-2xl">🏆</span>
+                    <span className="w-11 h-11 shrink-0 rounded-2xl bg-sky-100 flex items-center justify-center "><Icon name="trophy" className="w-7 h-7" /></span>
                     <span className="flex-1 min-w-0">
                       <span className="block font-display font-extrabold text-base text-sky-900 leading-tight">Thi thử TIMO Vòng Quốc gia</span>
                       <span className="block text-xs text-slate-500">Đề chuẩn, đề ghép ngẫu nhiên & các năm trước</span>
@@ -625,7 +665,7 @@ export function App() {
 
             {sections.length === 0 ? (
               <div className="sheet p-10 text-center space-y-3">
-                <div className="text-5xl">🔍</div>
+                <Mascot size={110} mood="think" />
                 <p className="font-bold text-slate-700">Chưa có đề phù hợp với lựa chọn này.</p>
                 <button
                   type="button"
@@ -648,7 +688,6 @@ export function App() {
                       <div className="px-1 flex items-end justify-between gap-2">
                         <div>
                           <h2 className="font-display font-extrabold text-xl sm:text-2xl text-ink">
-                            <span className="mr-1.5">{sec.emoji}</span>
                             {sec.title}
                           </h2>
                           <p className="text-xs sm:text-sm text-slate-500">{sec.subtitle}</p>
@@ -708,7 +747,7 @@ export function App() {
                 key={key}
                 type="button"
                 onClick={() => setActiveTab(key)}
-                className="relative flex flex-col items-center gap-0.5 pt-2 pb-1.5 font-display font-bold text-[11px] cursor-pointer"
+                className="relative flex flex-col items-center gap-0.5 pt-2 pb-1.5 font-display font-bold text-xs cursor-pointer"
                 style={{ color: on ? color : 'var(--color-slate-400)' }}
               >
                 <span
@@ -733,6 +772,7 @@ export function App() {
         />
       )}
     </div>
+    </PetContext.Provider>
   );
 }
 

@@ -1,3 +1,5 @@
+import { Mascot } from '../Mascot';
+import { Icon } from '../../art/Icons';
 import { useState } from 'react';
 import { Lightbulb, RefreshCw, Undo2 } from 'lucide-react';
 import type { Grade } from '../../types/exam';
@@ -158,7 +160,7 @@ export function TargetNumber({ grade, onSolved }: TargetNumberProps) {
       <div className="flex items-center justify-center gap-3">
         <span className="text-sm font-bold text-slate-500">Số đích</span>
         <span className="chalkboard px-7 py-2 rounded-xl text-white font-hand text-5xl">
-          🎯 {puzzle.target}
+          <Icon name="target" className="w-9 h-9 mr-2 -mt-1" />{puzzle.target}
         </span>
       </div>
 
@@ -213,7 +215,7 @@ export function TargetNumber({ grade, onSolved }: TargetNumberProps) {
 
       {hintLevel > 0 && !won && (
         <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-sm text-amber-900 text-center">
-          💡 {hintLevel === 1
+          Gợi ý: {hintLevel === 1
             ? `Thử bắt đầu bằng: ${puzzle.solution[0].a} ${puzzle.solution[0].op} ${puzzle.solution[0].b}`
             : `Một cách giải: ${puzzle.solution.map((s) => `${s.a} ${s.op} ${s.b} = ${s.res}`).join(' → ')}`}
         </div>
@@ -221,7 +223,7 @@ export function TargetNumber({ grade, onSolved }: TargetNumberProps) {
 
       {won ? (
         <div className="text-center p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-300 animate-pop">
-          <div className="text-4xl">🎯🎉</div>
+          <Mascot size={110} mood="cheer" />
           <p className="font-display font-extrabold text-lg text-emerald-700">Trúng đích! +15 XP</p>
           <button type="button" onClick={newPuzzle} className="mt-2 px-5 py-2.5 rounded-xl bg-emerald-500 text-white font-extrabold text-sm cursor-pointer">
             Câu tiếp theo

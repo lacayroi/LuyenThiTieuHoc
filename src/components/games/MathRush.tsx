@@ -1,3 +1,4 @@
+import { Icon } from '../../art/Icons';
 import { useEffect, useRef, useState } from 'react';
 import type { Grade } from '../../types/exam';
 import { int, type Rand } from '../../data/quickPracticeBuilder';
@@ -143,7 +144,7 @@ export function MathRush({ grade, best, onFinish }: MathRushProps) {
         </div>
         <div className="relative h-9 border-b-2 border-dashed border-white/30">
           <span className="absolute bottom-0 text-3xl transition-all duration-500" style={{ left: `${progress * 86}%` }} aria-hidden="true">
-            <span className="inline-block rotate-45">🚀</span>
+            <Icon name="rocket" className="w-8 h-8 rotate-45" />
           </span>
         </div>
         <div className="mt-5 text-center font-hand text-7xl leading-none tabular-nums" data-testid="sum">{sum.text}</div>

@@ -8,6 +8,8 @@ import { buildBrainChallenge, makeBrainId } from '../data/brainBuilder';
 import { computeBadges, currentStreak, daySeed, lastDays, todayCount } from '../utils/learner';
 import type { TopicStat } from '../utils/mistakes';
 import { WonderList } from './ExploreHub';
+import { PetShelf } from './PetShelf';
+import { Icon, type IconName } from '../art/Icons';
 
 export type HubTab = 'today' | 'exams' | 'quick' | 'thinking' | 'english' | 'explore' | 'docs';
 
@@ -22,9 +24,16 @@ interface TodayHubProps {
   goTab: (tab: HubTab) => void;
   onAnswerWonder: (id: string, answer: string) => void;
   onSetGoal: (xp: number) => void;
+  stars: number;
+  petId: string;
+  onChoosePet: (id: string) => void;
+  /** Paper left half-way, offered first */
+  unfinished: { exam: ExamPaper; answered: number } | null;
+  /** Papers already finished at least once */
+  paperStars: Record<string, number>;
 }
 
-export function TodayHub({ profile, attempts, learner, mistakeCount, topics, onStart, onStartReview, goTab, onAnswerWonder, onSetGoal }: TodayHubProps) {
+export function TodayHub({ profile, attempts, learner, mistakeCount, topics, onStart, onStartReview, goTab, onAnswerWonder, onSetGoal, stars, petId, onChoosePet, unfinished, paperStars }: TodayHubProps) {
   const [showParent, setShowParent] = useState(false);
   const today = lastDays(learner, 1)[0];
   const streak = currentStreak(learner);
@@ -40,10 +49,10 @@ export function TodayHub({ profile, attempts, learner, mistakeCount, topics, onS
   const brainDone = attempts[brainId]?.status === 'completed';
 
   // Each quest wears the colour of the section it sends the child to.
-  const quests = [
+  const quests: { key: string; icon: IconName; title: string; sub: string; done: boolean; frac: number; progress: string; color: string; tint: string; go: () => void }[] = [
     {
       key: 'brain',
-      emoji: '🧩',
+      icon: 'puzzle',
       title: 'Thử thách tư duy',
       sub: '5 câu đố có gợi ý',
       done: brainDone,
@@ -55,7 +64,7 @@ export function TodayHub({ profile, attempts, learner, mistakeCount, topics, onS
     },
     {
       key: 'vocab',
-      emoji: '🃏',
+      icon: 'cards',
       title: 'Ôn 10 thẻ từ',
       sub: 'Tiếng Anh • thẻ đến hạn',
       done: vocabN >= 10,
@@ -67,7 +76,7 @@ export function TodayHub({ profile, attempts, learner, mistakeCount, topics, onS
     },
     {
       key: 'explore',
-      emoji: '🔭',
+      icon: 'telescope',
       title: 'Khám phá 1 điều',
       sub: 'Em có biết? + câu đố',
       done: exploreN >= 1,
@@ -79,7 +88,7 @@ export function TodayHub({ profile, attempts, learner, mistakeCount, topics, onS
     },
     {
       key: 'practice',
-      emoji: '✏️',
+      icon: 'pencil',
       title: 'Làm 1 bài theo SGK',
       sub: 'Luyện nhanh hoặc đề',
       done: practiceN >= 1,
@@ -99,7 +108,7 @@ export function TodayHub({ profile, attempts, learner, mistakeCount, topics, onS
       e.grade === profile.grade &&
       (e.track === 'moet-math' || e.track === 'moet-vietnamese') &&
       e.textbooks?.includes(profile.textbook) &&
-      attempts[e.id]?.status !== 'completed'
+      !(e.id in paperStars)
   );
 
   // Like the first line of every page in a Vietnamese notebook: "Thứ ba, ngày 15 tháng 12 năm 2026"
@@ -109,7 +118,7 @@ export function TodayHub({ profile, attempts, learner, mistakeCount, topics, onS
 
   return (
     <div className="space-y-6">
-      <p className="text-center font-hand text-xl text-slate-500 -mb-2">{dateLine}</p>
+      <p className="text-center font-hand text-xl text-slate-500 mb-2">{dateLine}</p>
 
       {/* Week strip + daily goal ring */}
       <section className="sheet p-4 flex items-center gap-4">
@@ -129,13 +138,13 @@ export function TodayHub({ profile, attempts, learner, mistakeCount, topics, onS
               const hit = d.xp > 0;
               return (
                 <div key={d.key} className="flex flex-col items-center gap-1">
-                  <span className={`text-[11px] font-bold ${isToday ? 'text-ink' : 'text-slate-400'}`}>{d.label}</span>
+                  <span className={`text-xs font-bold ${isToday ? 'text-ink' : 'text-slate-400'}`}>{d.label}</span>
                   <span
                     className={`w-8 h-8 rounded-full flex items-center justify-center text-sm border-2 ${
                       hit ? 'bg-[#ffe9d6] border-[#f2711c]' : isToday ? 'border-dashed border-slate-300 bg-white' : 'border-line bg-slate-50'
                     }`}
                   >
-                    {hit ? '🔥' : ''}
+                    {hit && <Icon name="flame" className="w-5 h-5" />}
                   </span>
                 </div>
               );
@@ -165,8 +174,8 @@ export function TodayHub({ profile, attempts, learner, mistakeCount, topics, onS
               style={{ background: q.tint, borderColor: q.color, boxShadow: `0 4px 0 0 ${q.color}` }}
             >
               <span className="flex items-start justify-between">
-                <span className="w-11 h-11 rounded-xl bg-white flex items-center justify-center text-2xl border-2" style={{ borderColor: q.color }}>
-                  {q.emoji}
+                <span className="w-11 h-11 rounded-xl bg-white flex items-center justify-center border-2" style={{ borderColor: q.color }}>
+                  <Icon name={q.icon} className="w-7 h-7" />
                 </span>
                 <span className="font-display font-extrabold text-sm" style={{ color: q.color }}>
                   {q.progress}
@@ -182,13 +191,29 @@ export function TodayHub({ profile, attempts, learner, mistakeCount, topics, onS
           ))}
         </div>
         {questsDone === quests.length && (
-          <p className="mt-3 text-center font-hand text-2xl text-pen animate-pop">Xong hết nhiệm vụ rồi! Con giỏi quá 🏆</p>
+          <p className="mt-3 text-center font-hand text-2xl text-pen animate-pop">Xong hết nhiệm vụ rồi! Con giỏi quá!</p>
         )}
       </section>
 
       {/* Smart suggestions */}
       <section className="grid sm:grid-cols-2 gap-4">
-        {nextExam && (
+        {unfinished ? (
+          <button
+            type="button"
+            onClick={() => onStart(unfinished.exam)}
+            className="relative sheet text-left px-4 pt-5 pb-4 hover:-translate-y-0.5 transition cursor-pointer"
+          >
+            <span className="tape" />
+            <span className="block font-hand text-lg text-sky leading-none">Bài đang làm dở</span>
+            <span className="mt-1 block font-display font-bold text-lg text-ink leading-snug line-clamp-2">{unfinished.exam.title}</span>
+            <span className="mt-2 flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-500">
+                Đã làm {unfinished.answered}/{unfinished.exam.questions.length} câu
+              </span>
+              <span className="btn3d btn3d-sky px-4 py-1.5 text-sm font-display font-bold">Làm tiếp</span>
+            </span>
+          </button>
+        ) : nextExam && (
           <button
             type="button"
             onClick={() => onStart(nextExam)}
@@ -214,7 +239,7 @@ export function TodayHub({ profile, attempts, learner, mistakeCount, topics, onS
           <span className="relative block pl-8">
             <span className="block font-hand text-lg text-pen leading-none">Sổ lỗi sai</span>
             <span className="mt-1 block font-display font-bold text-lg text-ink leading-snug">
-              {mistakeCount > 0 ? `Sửa lại ${Math.min(10, mistakeCount)} câu từng sai` : 'Chưa có câu sai nào 👏'}
+              {mistakeCount > 0 ? `Sửa lại ${Math.min(10, mistakeCount)} câu từng sai` : 'Chưa có câu sai nào'}
             </span>
             <span className="mt-2 flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-slate-500">
@@ -225,6 +250,8 @@ export function TodayHub({ profile, attempts, learner, mistakeCount, topics, onS
           </span>
         </button>
       </section>
+
+      <PetShelf stars={stars} activeId={petId} onChoose={onChoosePet} />
 
       {/* Badges as a sticker sheet */}
       <section>
@@ -240,15 +267,15 @@ export function TodayHub({ profile, attempts, learner, mistakeCount, topics, onS
           {badges.map((b, i) => (
             <div key={b.id} title={`${b.title}: ${b.desc}`} className="flex flex-col items-center text-center">
               <div
-                className={`w-16 h-16 rounded-full flex items-center justify-center text-3xl ${
+                className={`w-16 h-16 rounded-full flex items-center justify-center ${
                   b.earned ? 'bg-white border-[3px] border-white shadow-[0_0_0_2px_var(--color-sun),0_4px_0_2px_var(--color-sun-dark)]' : 'border-2 border-dashed border-slate-300 bg-slate-50'
                 }`}
                 style={b.earned ? { transform: `rotate(${[-8, 5, -3, 9, -6, 4][i % 6]}deg)` } : undefined}
               >
-                <span className={b.earned ? '' : 'grayscale opacity-25'}>{b.emoji}</span>
+                <Icon name={b.icon} className={`w-9 h-9 ${b.earned ? '' : 'grayscale opacity-30'}`} />
               </div>
               <div className={`mt-2 text-xs font-display font-bold leading-tight ${b.earned ? 'text-ink' : 'text-slate-400'}`}>{b.title}</div>
-              <div className="text-[10px] text-slate-400 leading-tight">{b.earned ? b.desc : b.progress}</div>
+              <div className="text-xs text-slate-400 leading-tight">{b.earned ? b.desc : b.progress}</div>
             </div>
           ))}
         </div>
@@ -301,7 +328,7 @@ function GoalRing({ value, goal, pct }: { value: number; goal: number; pct: numb
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
           <span className="font-display font-extrabold text-xl text-ink">{value}</span>
-          <span className="text-[10px] font-bold text-slate-400">/ {goal} XP</span>
+          <span className="text-xs font-bold text-slate-400">/ {goal} XP</span>
         </div>
       </div>
       <span className="mt-1 font-hand text-base text-slate-500">{pct >= 100 ? 'Đạt mục tiêu!' : 'mục tiêu ngày'}</span>
@@ -348,14 +375,14 @@ function ParentPanel({
     <div className="px-4 sm:px-5 pb-5 space-y-5 border-t border-slate-100 pt-4">
       <div className="grid grid-cols-3 gap-2 text-center">
         {[
-          ['⚡', weekXp, 'XP tuần này'],
-          ['📅', `${activeDays}/7`, 'ngày có học'],
-          ['⏱️', minutes, 'phút làm đề'],
+          ['bolt', weekXp, 'XP tuần này'],
+          ['sun', `${activeDays}/7`, 'ngày có học'],
+          ['pencil', minutes, 'phút làm đề'],
         ].map(([e, v, l]) => (
           <div key={String(l)} className="rounded-2xl bg-slate-50 border border-slate-100 py-2">
-            <div className="text-lg">{e}</div>
+            <Icon name={e as IconName} className="w-6 h-6" />
             <div className="font-display font-extrabold text-lg text-slate-800">{v}</div>
-            <div className="text-[10px] font-bold text-slate-500">{l}</div>
+            <div className="text-xs font-bold text-slate-500">{l}</div>
           </div>
         ))}
       </div>
@@ -366,7 +393,7 @@ function ParentPanel({
           <div className="absolute inset-x-0 border-t-2 border-dashed border-emerald-200" style={{ bottom: `${(learner.dailyGoal / maxXp) * 100}%` }} />
           {week.map((d) => (
             <div key={d.key} className="flex-1 flex flex-col items-center justify-end h-full gap-1">
-              <span className="text-[10px] font-bold text-slate-600">{d.xp || ''}</span>
+              <span className="text-xs font-bold text-slate-600">{d.xp || ''}</span>
               <div
                 className={`w-full max-w-10 rounded-t-lg ${d.xp >= learner.dailyGoal ? 'bg-emerald-500' : 'bg-sky-400'}`}
                 style={{ height: `${(d.xp / maxXp) * 85}%`, minHeight: d.xp ? 4 : 0 }}
@@ -376,7 +403,7 @@ function ParentPanel({
         </div>
         <div className="flex gap-2 mt-1">
           {week.map((d) => (
-            <span key={d.key} className="flex-1 text-center text-[10px] font-bold text-slate-500">
+            <span key={d.key} className="flex-1 text-center text-xs font-bold text-slate-500">
               {d.label}
             </span>
           ))}
@@ -385,7 +412,7 @@ function ParentPanel({
 
       <div className="grid sm:grid-cols-2 gap-4">
         <div>
-          <h4 className="text-xs font-extrabold text-rose-600 mb-2">📉 Cần cố gắng thêm</h4>
+          <h4 className="text-xs font-extrabold text-rose-600 mb-2">Cần cố gắng thêm</h4>
           {weak.length === 0 ? (
             <p className="text-xs text-slate-500">Chưa đủ dữ liệu (mỗi chủ đề cần ≥ 3 câu đã làm) hoặc con làm tốt hết rồi!</p>
           ) : (
@@ -393,13 +420,13 @@ function ParentPanel({
           )}
         </div>
         <div>
-          <h4 className="text-xs font-extrabold text-emerald-600 mb-2">📈 Điểm mạnh</h4>
+          <h4 className="text-xs font-extrabold text-emerald-600 mb-2">Điểm mạnh</h4>
           {strong.length === 0 ? <p className="text-xs text-slate-500">Làm thêm vài bài để thấy điểm mạnh của con.</p> : <TopicBars items={strong} color="bg-emerald-500" />}
         </div>
       </div>
 
       <div>
-        <h4 className="text-xs font-extrabold text-slate-500 mb-2">🎯 Mục tiêu XP mỗi ngày</h4>
+        <h4 className="text-xs font-extrabold text-slate-500 mb-2">Mục tiêu XP mỗi ngày</h4>
         <div className="flex gap-2">
           {[
             [30, 'Nhẹ nhàng ~10 phút'],
@@ -415,7 +442,7 @@ function ParentPanel({
               }`}
             >
               <div className="font-display font-extrabold">{xp} XP</div>
-              <div className="text-[10px] font-bold opacity-80">{label}</div>
+              <div className="text-xs font-bold opacity-80">{label}</div>
             </button>
           ))}
         </div>
@@ -423,7 +450,7 @@ function ParentPanel({
 
       <div>
         <h4 className="text-xs font-extrabold text-slate-500 mb-2">
-          📒 Câu hỏi "Vì sao?" của con {pending > 0 && <span className="text-amber-600">• {pending} câu chờ trả lời</span>}
+          Câu hỏi "Vì sao?" của con {pending > 0 && <span className="text-amber-600">• {pending} câu chờ trả lời</span>}
         </h4>
         {learner.wonders.length === 0 ? (
           <p className="text-xs text-slate-500">Con chưa ghi câu hỏi nào. Khuyến khích con ghi lại thắc mắc trong mục Khám phá nhé.</p>
@@ -433,7 +460,7 @@ function ParentPanel({
       </div>
 
       <div className="rounded-2xl bg-sky-50 border border-sky-100 p-3 text-xs text-sky-900 space-y-1">
-        <div className="font-extrabold">💡 Gợi ý đồng hành cùng con</div>
+        <div className="font-extrabold">Gợi ý đồng hành cùng con</div>
         <div>• Học đều 15–20 phút mỗi ngày hiệu quả hơn học dồn nhiều giờ một lần.</div>
         <div>• Khen sự cố gắng ("con đã kiên trì nghĩ"), không chỉ khen điểm số.</div>
         <div>• Với câu đố tư duy, hãy hỏi "Con nghĩ thế nào?" trước khi giảng.</div>

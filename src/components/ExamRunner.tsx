@@ -9,22 +9,23 @@ import {
   ClipboardList,
   Clock,
   Flag,
-  HelpCircle,
-  Languages,
   RotateCcw,
+  Settings2,
   Send,
   Sparkles,
   Volume2,
   X,
   XCircle,
-  Zap,
 } from 'lucide-react';
 import type { ExamAttempt, ExamPaper, Question } from '../types/exam';
 import { getAnswerRuleWarning, isQuestionCorrect } from '../data/examRegistry';
+import { Icon, Stars } from '../art/Icons';
+import { Mascot } from './Mascot';
+import { NumberPad } from './NumberPad';
 import { DiagramRenderer } from './DiagramRenderer';
 import { Celebration } from './Celebration';
-import { cheerFor, percentOf, scale10, speakEnglish, starsFor, usesRawPoints } from '../utils/score';
-import { playDing, playOops, playWin } from '../utils/sound';
+import { canReadAloud, cheerFor, percentOf, readAloud, scale10, speakEnglish, starsFor, usesRawPoints } from '../utils/score';
+import { isMuted, playDing, playOops, playWin, setMuted } from '../utils/sound';
 
 function ListenButton({ text, big = false }: { text: string; big?: boolean }) {
   return (
@@ -51,13 +52,6 @@ interface ExamRunnerProps {
   onNextQuick?: () => void;
 }
 
-const OPTION_COLORS = [
-  'bg-sky-100 text-sky-700',
-  'bg-amber-100 text-amber-700',
-  'bg-violet-100 text-violet-700',
-  'bg-rose-100 text-rose-700',
-];
-
 const QUICK_TIMO_GLOSSARY = [
   ['Sum / Difference', 'Tổng / Hiệu'],
   ['Product / Quotient', 'Tích / Thương'],
@@ -70,6 +64,31 @@ const QUICK_TIMO_GLOSSARY = [
   ['At least / Guarantee', 'Ít nhất / Chắc chắn'],
   ['Shortest path / Grid', 'Đường đi ngắn nhất / Lưới'],
 ];
+
+/** Answers that can be typed with digits only, so the on-screen number pad is enough. */
+const PLAIN_NUMBER = /^\d[\d.,]*(\/\d+)?$/;
+
+const isTouchDevice = () => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+
+function praiseFor(combo: number, points: number): string {
+  if (combo >= 5) return `${combo} câu liền! Không ai cản nổi con!`;
+  if (combo >= 3) return `${combo} câu đúng liên tiếp!`;
+  return `Chính xác! +${points} điểm`;
+}
+
+function OptionRow({ label, note, on, onToggle }: { label: string; note: string; on: boolean; onToggle: () => void }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} onClick={onToggle} className="w-full flex items-center justify-between gap-3 py-3 text-left cursor-pointer">
+      <span>
+        <span className="block font-display font-bold text-ink">{label}</span>
+        <span className="block text-sm text-slate-500">{note}</span>
+      </span>
+      <span className={`shrink-0 w-13 h-8 rounded-full p-1 transition-colors ${on ? 'bg-leaf' : 'bg-slate-300'}`}>
+        <span className={`block w-6 h-6 rounded-full bg-white transition-transform ${on ? 'translate-x-5' : ''}`} />
+      </span>
+    </button>
+  );
+}
 
 export const ExamRunner: React.FC<ExamRunnerProps> = ({
   exam,
@@ -89,7 +108,12 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
   const [flaggedIds, setFlaggedIds] = useState<string[]>(
     existingAttempt?.flaggedIds ?? []
   );
-  const [currentIndex, setCurrentIndex] = useState(0);
+  // Reopening an unfinished paper goes straight to the first question still empty.
+  const [currentIndex, setCurrentIndex] = useState(() =>
+    existingAttempt?.status === 'in-progress'
+      ? Math.max(0, exam.questions.findIndex((q) => !existingAttempt.answers[q.id]?.trim()))
+      : 0
+  );
   const [showPassage, setShowPassage] = useState(true);
   const [showBilingual, setShowBilingual] = useState(!exam.isNationalSimulation);
   const [showGlossary, setShowGlossary] = useState(false);
@@ -108,12 +132,27 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
   const [hintsShown, setHintsShown] = useState<Record<string, number>>({});
   /** Guards against submitting twice (timer and button, or React running an effect twice) */
   const submittedRef = useRef(false);
-  const feedbackRef = useRef<HTMLDivElement>(null);
+  const [showOptions, setShowOptions] = useState(false);
+  const [soundOn, setSoundOn] = useState(() => !isMuted());
+  /** Right answers in a row, for the praise line */
+  const [combo, setCombo] = useState(0);
+  const [touch] = useState(isTouchDevice);
 
-  // On small screens the right/wrong panel sits below the fold: bring it into view.
+  // Voices arrive late on most browsers; re-render so the read-aloud button can appear.
+  const [, setVoicesReady] = useState(0);
   useEffect(() => {
-    feedbackRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }, [checkedIds]);
+    const synth = window.speechSynthesis;
+    if (!synth?.addEventListener) return;
+    const refresh = () => setVoicesReady((n) => n + 1);
+    synth.addEventListener('voiceschanged', refresh);
+    return () => synth.removeEventListener('voiceschanged', refresh);
+  }, []);
+
+  // A new question starts at the top, in silence.
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+    return () => window.speechSynthesis?.cancel();
+  }, [currentIndex]);
 
   const totalSeconds = exam.durationMinutes * 60;
   const [secondsLeft, setSecondsLeft] = useState<number>(() => {
@@ -235,6 +274,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
 
   const handleRestartAll = () => {
     submittedRef.current = false;
+    setCombo(0);
     setAnswers({});
     setFlaggedIds([]);
     setRetryIds(null);
@@ -254,6 +294,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
       .map((q) => q.id);
     if (wrongIds.length === 0) return;
     submittedRef.current = false;
+    setCombo(0);
     // Retrying is untimed: the clock may already be at zero, which would submit at once.
     setSecondsLeft(totalSeconds);
     setPracticeNoTimer(true);
@@ -341,7 +382,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
               className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-700 hover:text-emerald-700 cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" />
-              Kho đề thi
+              Quay lại
             </button>
             <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
               Kết quả & Lời giải chi tiết
@@ -354,7 +395,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
           <section className="sheet p-6">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
               <div className="space-y-2">
-                <p className="font-display font-extrabold text-2xl text-amber-600">{cheer.title}</p>
+                <p className="font-display font-extrabold text-3xl text-ink"><span className="marker">{cheer.title}</span></p>
                 <h1 className="font-extrabold text-lg text-slate-800">{exam.title}</h1>
                 <p className="text-sm text-slate-600">{cheer.message}</p>
                 {exam.track === 'timo' && (
@@ -375,17 +416,13 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
               </div>
 
               <div className="flex items-center gap-4 shrink-0 bg-white border-2 border-pen/40 rounded-2xl p-4 -rotate-2 shadow-[0_3px_0_0_rgb(229_72_77/0.25)]">
-                <div className="text-4xl">{cheer.emoji}</div>
+                <Mascot size={64} mood={pct >= 50 ? 'cheer' : 'happy'} className="rotate-2" />
                 <div className="text-center">
                   <div className="font-hand text-5xl leading-none text-pen">
                     {rawPoints ? `${results.score}/${results.maxAutoScore}` : `${scoreScale10}/10`}
                   </div>
-                  <div className="text-lg leading-none mt-1" aria-label={`${stars} sao`}>
-                    {[0, 1, 2].map((i) => (
-                      <span key={i} className={i < stars ? '' : 'opacity-20 grayscale'}>⭐</span>
-                    ))}
-                  </div>
-                  <div className="text-[11px] font-bold text-slate-500 uppercase mt-1">
+                  <Stars count={stars} className="w-6 h-6" />
+                  <div className="text-xs font-bold text-slate-500 uppercase mt-1">
                     {rawPoints ? 'Tổng điểm' : hasEssay ? 'Điểm phần tự chấm' : 'Điểm'}
                   </div>
                 </div>
@@ -394,7 +431,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
                   <div className="text-2xl font-black text-slate-800">
                     {results.correctCount}/{results.totalAutoCount}
                   </div>
-                  <div className="text-[11px] font-bold text-slate-500 uppercase mt-0.5">
+                  <div className="text-xs font-bold text-slate-500 uppercase mt-0.5">
                     Câu đúng ({pct}%)
                   </div>
                 </div>
@@ -470,7 +507,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
                   <button
                     type="button"
                     onClick={handleRetryWrong}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white cursor-pointer"
+                    className="btn3d btn3d-sun inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-display font-bold"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     Làm lại {wrongQuestions.length} câu sai
@@ -479,7 +516,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
                 <button
                   type="button"
                   onClick={handleRestartAll}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                  className="btn3d inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-display font-bold"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   Thi lại từ đầu
@@ -518,7 +555,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
                           Câu {origIdx + 1}
                         </span>
                         <span className="text-xs font-semibold text-slate-500">{q.topicTag}</span>
-                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-50 text-slate-500 border border-slate-200">
+                        <span className="text-xs font-semibold px-2 py-0.5 rounded bg-slate-50 text-slate-500 border border-slate-200">
                           {q.level}
                         </span>
                       </div>
@@ -662,141 +699,125 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
   const isCurrentCorrect = isQuestionCorrect(currentQuestion, currentAnswer);
   const isLast = currentIndex >= activeQuestions.length - 1;
   const answeredCount = activeQuestions.length - unansweredCount;
-  const liveCorrect = activeQuestions.filter(
-    (q) => checkedIds.includes(q.id) && isQuestionCorrect(q, answers[q.id])
-  ).length;
+  /** Short practice shows one question at a time with a single main button, like a game. */
+  const isDrill = instantCheck && (Boolean(exam.isQuickPractice) || Boolean(retryIds));
+  const showFeedback = isChecked && currentQuestion.type !== 'essay';
+  const usePad =
+    touch &&
+    currentQuestion.type === 'fill' &&
+    !['shape', 'full-equation', 'english-word'].includes(currentQuestion.answerFormat ?? '') &&
+    PLAIN_NUMBER.test(currentQuestion.correctAnswer ?? '');
+  const readable = !exam.isNationalSimulation && canReadAloud(currentQuestion.prompt);
+
+  const markChecked = (value: string) => {
+    if (checkedIds.includes(currentQuestion.id)) return;
+    setCheckedIds((prev) => [...prev, currentQuestion.id]);
+    if (isQuestionCorrect(currentQuestion, value)) {
+      setCombo((c) => c + 1);
+      playDing();
+    } else {
+      setCombo(0);
+      playOops();
+    }
+  };
 
   const checkCurrent = () => {
     if (!currentAnswer.trim() || currentQuestion.type === 'essay') return;
-    setCheckedIds((prev) => (prev.includes(currentQuestion.id) ? prev : [...prev, currentQuestion.id]));
-    if (isQuestionCorrect(currentQuestion, currentAnswer)) playDing();
-    else playOops();
+    markChecked(currentAnswer);
   };
 
   const chooseOption = (value: string) => {
     if (isChecked) return;
     setAnswers((prev) => ({ ...prev, [currentQuestion.id]: value }));
-    if (instantCheck) {
-      setCheckedIds((prev) => (prev.includes(currentQuestion.id) ? prev : [...prev, currentQuestion.id]));
-      if (isQuestionCorrect(currentQuestion, value)) playDing();
-      else playOops();
+    if (instantCheck) markChecked(value);
+  };
+
+  const setTyped = (value: string) => {
+    if (!isChecked) setAnswers((prev) => ({ ...prev, [currentQuestion.id]: value }));
+  };
+
+  /** Index of the next question without an answer after the current one, wrapping round; -1 if none. */
+  const nextUnanswered = () => {
+    const n = activeQuestions.length;
+    for (let step = 1; step < n; step++) {
+      const i = (currentIndex + step) % n;
+      if (!answers[activeQuestions[i].id]?.trim()) return i;
     }
+    return -1;
   };
 
   const goNext = () => {
-    if (isLast) setShowSubmitConfirm(true);
-    else setCurrentIndex((i) => i + 1);
+    if (!isDrill && !isLast) {
+      setCurrentIndex((i) => i + 1);
+      return;
+    }
+    const target = nextUnanswered();
+    if (target >= 0) setCurrentIndex(target);
+    else if (currentAnswer.trim()) finalizeSubmit();
+    else setShowSubmitConfirm(true);
+  };
+
+  const resumeUnanswered = () => {
+    setShowSubmitConfirm(false);
+    if (currentAnswer.trim()) {
+      const target = nextUnanswered();
+      if (target >= 0) setCurrentIndex(target);
+    }
   };
 
   return (
-    <div className="min-h-screen kid-bg pb-[calc(7rem+env(safe-area-inset-bottom))]">
+    <div className={`min-h-screen kid-bg ${showFeedback ? 'pb-80' : 'pb-[calc(7rem+env(safe-area-inset-bottom))]'}`}>
       {/* Top Runner Header */}
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 pt-safe">
-        <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <header className="sticky top-0 z-30 bg-paper border-b-2 border-line pt-safe">
+        <h1 className="sr-only">{exam.title}</h1>
+        <div className="max-w-3xl mx-auto px-3 sm:px-4 h-15 flex items-center gap-2 sm:gap-3">
           <button
             type="button"
             onClick={onExit}
-            className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-600 hover:text-slate-900 cursor-pointer"
+            aria-label="Thoát (bài được lưu lại)"
+            className="w-11 h-11 shrink-0 rounded-xl flex items-center justify-center text-slate-500 hover:bg-slate-100 cursor-pointer"
           >
-            <ArrowLeft className="w-4 h-4" />
-            <span className="hidden sm:inline">Thoát</span>
+            <X className="w-7 h-7" strokeWidth={2.6} />
           </button>
-
-          <div className="text-center min-w-0 px-2">
-            <h1 className="font-extrabold text-sm sm:text-base text-slate-800 truncate">
-              {exam.title}
-            </h1>
-            <p className="text-[11px] text-slate-500">
-              Câu {currentIndex + 1}/{activeQuestions.length}
-              {retryIds ? ' • Chế độ làm lại câu sai' : ''}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            {exam.isNationalSimulation && (
-              <button
-                type="button"
-                onClick={() => setShowAnswerSheet(true)}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-violet-50 text-violet-800 border border-violet-200 cursor-pointer"
-                title="Xem Phiếu trả lời 25 câu"
-              >
-                <ClipboardList className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Phiếu TL</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setInstantCheck((v) => !v)}
-              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer ${
-                instantCheck
-                  ? 'bg-yellow-300 text-yellow-900 border-yellow-400'
-                  : 'bg-slate-50 text-slate-600 border-slate-200'
-              }`}
-              title="Chấm ngay: chọn đáp án là biết đúng/sai liền"
-            >
-              <Zap className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">
-                {instantCheck ? `Chấm ngay • ${liveCorrect} đúng` : 'Chấm ngay'}
-              </span>
-            </button>
-            {exam.isBilingual && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setShowBilingual((v) => !v)}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
-                    showBilingual
-                      ? 'bg-sky-50 text-sky-700 border-sky-200'
-                      : 'bg-slate-50 text-slate-600 border-slate-200'
-                  }`}
-                  title="Bật/tắt dịch toàn bộ câu sang tiếng Việt"
-                >
-                  <Languages className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">{showBilingual ? 'Dịch câu' : 'Chuẩn thi'}</span>
-                </button>
-                {exam.track === 'timo' && (
-                <button
-                  type="button"
-                  onClick={() => setShowGlossary(true)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 cursor-pointer"
-                  title="Từ vựng Toán Tiếng Anh TIMO"
-                >
-                  <HelpCircle className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Từ vựng</span>
-                </button>
-                )}
-              </>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setPracticeNoTimer((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer ${
-                practiceNoTimer
-                  ? 'bg-slate-100 text-slate-600 border-slate-200'
-                  : secondsLeft < 300
-                  ? 'bg-rose-50 text-rose-700 border-rose-200 animate-pulse'
-                  : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-              }`}
-              title="Bấm để chuyển giữa Bấm giờ thi thật và Luyện tập tự do"
-            >
-              <Clock className="w-3.5 h-3.5" />
-              {practiceNoTimer ? 'Luyện tự do' : formatTime(secondsLeft)}
-            </button>
-          </div>
-        </div>
-
-        <div className="max-w-4xl mx-auto px-4 pb-2">
-          <div className="h-2.5 rounded-full bg-slate-100 overflow-hidden">
+          <div
+            className="flex-1 h-4 rounded-full bg-slate-200 overflow-hidden"
+            role="progressbar"
+            aria-label="Số câu đã làm"
+            aria-valuenow={answeredCount}
+            aria-valuemin={0}
+            aria-valuemax={activeQuestions.length}
+          >
             <div
-              className="h-full rounded-full bg-leaf transition-all duration-500"
+              className="h-full rounded-full bg-leaf transition-[width] duration-500"
               style={{ width: `${(answeredCount / Math.max(1, activeQuestions.length)) * 100}%` }}
             />
           </div>
+          <span className="font-display font-extrabold text-slate-600 tabular-nums whitespace-nowrap">
+            {answeredCount}/{activeQuestions.length}
+          </span>
+          {!practiceNoTimer && (
+            <span
+              className={`inline-flex items-center gap-1 px-2.5 h-9 rounded-xl border-2 font-display font-bold text-sm tabular-nums ${
+                secondsLeft < 300 && !exam.isQuickPractice ? 'border-pen text-pen bg-white' : 'border-line text-slate-600 bg-white'
+              }`}
+            >
+              <Clock className="w-4 h-4" />
+              {formatTime(secondsLeft)}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowOptions(true)}
+            aria-label="Tuỳ chọn"
+            className="w-11 h-11 shrink-0 rounded-xl flex items-center justify-center text-slate-500 hover:bg-slate-100 cursor-pointer"
+          >
+            <Settings2 className="w-6 h-6" />
+          </button>
         </div>
 
-        {/* Question quick palette bar */}
-        <div className="max-w-4xl mx-auto px-4 pb-2.5 flex items-center gap-1.5 overflow-x-auto">
+        {/* Jump to any question: only in real papers */}
+        {!isDrill && (
+        <div className="max-w-3xl mx-auto px-4 pb-2.5 pt-1 flex items-center gap-1.5 overflow-x-auto">
           {activeQuestions.map((q, idx) => {
             const answered = Boolean(answers[q.id] && answers[q.id].trim() !== '');
             const flagged = flaggedIds.includes(q.id);
@@ -808,7 +829,8 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
                 key={q.id}
                 type="button"
                 onClick={() => setCurrentIndex(idx)}
-                className={`w-8 h-8 rounded-lg text-xs font-bold shrink-0 transition relative cursor-pointer ${
+                aria-label={`Câu ${idx + 1}`}
+                className={`w-9 h-9 rounded-lg text-sm font-bold shrink-0 transition relative cursor-pointer ${
                   active
                     ? 'bg-emerald-600 text-white ring-2 ring-emerald-300'
                     : checked
@@ -828,6 +850,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
             );
           })}
         </div>
+        )}
       </header>
 
       <main className="max-w-3xl mx-auto px-4 pt-5 space-y-4">
@@ -857,43 +880,48 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
 
         {/* Active Question Card */}
         <section className="sheet p-5 sm:p-7">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <div className="flex items-center gap-2">
-              <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800">
-                Câu {currentIndex + 1}
-              </span>
-              <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-100">
-                {currentQuestion.topicTag}
-              </span>
-              <span className="text-xs font-bold text-slate-400">
-                ({currentQuestion.points} điểm)
-              </span>
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <p className="font-hand text-xl text-slate-500 leading-none">
+              <span className="text-pen">Câu {currentIndex + 1}</span> · {currentQuestion.topicTag}
+              {!isDrill && ` · ${currentQuestion.points} điểm`}
+            </p>
+            <div className="flex items-center gap-1 -my-2 -mr-2">
+              {readable && (
+                <button
+                  type="button"
+                  onClick={() => readAloud(currentQuestion.prompt)}
+                  aria-label="Đọc câu hỏi"
+                  title="Đọc câu hỏi"
+                  className="w-11 h-11 rounded-xl flex items-center justify-center text-sky hover:bg-[#e6ecfc] cursor-pointer"
+                >
+                  <Volume2 className="w-6 h-6" />
+                </button>
+              )}
+              {!isDrill && (
+                <button
+                  type="button"
+                  onClick={() => toggleFlag(currentQuestion.id)}
+                  aria-pressed={isFlagged}
+                  aria-label="Đánh dấu để xem lại"
+                  title="Đánh dấu để xem lại"
+                  className={`w-11 h-11 rounded-xl flex items-center justify-center cursor-pointer ${isFlagged ? 'text-sun-dark bg-[#fff4d6]' : 'text-slate-400 hover:bg-slate-100'}`}
+                >
+                  <Flag className={`w-5 h-5 ${isFlagged ? 'fill-current' : ''}`} />
+                </button>
+              )}
             </div>
-
-            <button
-              type="button"
-              onClick={() => toggleFlag(currentQuestion.id)}
-              className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold border transition cursor-pointer ${
-                isFlagged
-                  ? 'bg-amber-100 text-amber-800 border-amber-300'
-                  : 'bg-slate-50 text-slate-500 border-slate-200 hover:border-amber-300'
-              }`}
-            >
-              <Flag className="w-3.5 h-3.5" />
-              {isFlagged ? 'Đã đánh dấu' : 'Đánh dấu'}
-            </button>
           </div>
 
           {currentQuestion.audioText && (
-            <div className="mb-4 flex flex-col sm:flex-row sm:items-center gap-2 p-3 rounded-2xl bg-fuchsia-50 border-2 border-dashed border-fuchsia-200">
+            <div className="mb-4 flex flex-col sm:flex-row sm:items-center gap-2 p-3 rounded-2xl bg-[#e6ecfc] border-2 border-dashed border-sky/40">
               <ListenButton text={currentQuestion.audioText} big />
-              <span className="text-xs text-fuchsia-800 font-semibold">
-                🎧 Bấm nút để nghe, có thể nghe lại nhiều lần nhé!
+              <span className="text-sm text-sky-dark font-semibold">
+                Bấm nút để nghe, có thể nghe lại nhiều lần nhé!
               </span>
             </div>
           )}
 
-          <h2 className="text-lg sm:text-xl font-bold text-slate-800 leading-relaxed whitespace-pre-line">
+          <h2 className="text-xl sm:text-2xl font-bold text-ink leading-relaxed whitespace-pre-line">
             {currentQuestion.prompt}
           </h2>
 
@@ -917,7 +945,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
             <div className="mt-4 space-y-2">
               {currentQuestion.hints.slice(0, hintsShown[currentQuestion.id] ?? 0).map((h, i) => (
                 <div key={i} className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-sm text-amber-900 animate-pop">
-                  <span className="font-extrabold">💡 Gợi ý {i + 1}:</span> {h}
+                  <span className="font-extrabold">Gợi ý {i + 1}:</span> {h}
                 </div>
               ))}
               {(hintsShown[currentQuestion.id] ?? 0) < currentQuestion.hints.length && (
@@ -926,9 +954,9 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
                   onClick={() =>
                     setHintsShown((prev) => ({ ...prev, [currentQuestion.id]: (prev[currentQuestion.id] ?? 0) + 1 }))
                   }
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-900 text-xs font-extrabold cursor-pointer"
+                  className="btn3d btn3d-white inline-flex items-center gap-1.5 px-4 py-2 font-display font-bold text-sm"
                 >
-                  💡 {(hintsShown[currentQuestion.id] ?? 0) === 0 ? 'Con bí rồi? Xem gợi ý' : 'Thêm gợi ý nữa'} (
+                  <Icon name="bulb" className="w-5 h-5" /> {(hintsShown[currentQuestion.id] ?? 0) === 0 ? 'Con bí rồi? Xem gợi ý' : 'Thêm gợi ý nữa'} (
                   {(hintsShown[currentQuestion.id] ?? 0) + 1}/{currentQuestion.hints.length})
                 </button>
               )}
@@ -950,7 +978,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
                     : 'bg-white border-slate-100 text-slate-400'
                   : selected
                   ? 'bg-[#e6ecfc] border-sky text-ink'
-                  : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700';
+                  : 'bg-white border-line hover:bg-slate-50 text-ink';
                 const badgeClass = isChecked
                   ? isRightOpt
                     ? 'bg-emerald-500 text-white'
@@ -959,7 +987,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
                     : 'bg-slate-100 text-slate-400'
                   : selected
                   ? 'bg-sky text-white'
-                  : OPTION_COLORS[idx % OPTION_COLORS.length];
+                  : 'bg-white text-slate-600 border-2 border-slate-300';
                 return (
                   <button
                     key={idx}
@@ -988,16 +1016,16 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
           {/* Fill-in Input */}
           {currentQuestion.type === 'fill' && (
             <div className="mt-5 space-y-3">
-              <label className="block text-xs font-bold text-slate-500 uppercase">
+              <label className="block font-hand text-xl text-slate-500">
                 {currentQuestion.answerFormat === 'shape'
-                  ? 'Chọn / Vẽ hình đáp án đúng vào Phiếu trả lời:'
+                  ? 'Chọn hình đúng:'
                   : currentQuestion.answerFormat === 'full-equation'
-                  ? 'Viết TOÀN BỘ phép tính đúng vào Phiếu trả lời:'
+                  ? 'Viết cả phép tính đúng:'
                   : currentQuestion.answerFormat === 'english-word'
-                  ? 'Viết đáp án bằng TIẾNG ANH ĐẦY ĐỦ (không viết tắt):'
+                  ? 'Viết bằng tiếng Anh, không viết tắt:'
                   : currentQuestion.answerFormat === 'fraction'
-                  ? 'Viết phân số TỐI GIẢN (dạng a/b) vào Phiếu trả lời:'
-                  : 'Nhập đáp án vào Phiếu trả lời:'}
+                  ? 'Viết phân số tối giản (dạng a/b):'
+                  : 'Con viết đáp án:'}
               </label>
 
               {currentQuestion.answerFormat === 'shape' ? (
@@ -1030,75 +1058,81 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
                   })}
                 </div>
               ) : (
-                <div className="flex items-center gap-2 max-w-md">
-                  <input
-                    type="text"
-                    value={currentAnswer}
-                    readOnly={isChecked}
-                    onChange={(e) =>
-                      setAnswers((prev) => ({ ...prev, [currentQuestion.id]: e.target.value }))
-                    }
-                    onKeyDown={(e) => {
-                      if (e.key !== 'Enter') return;
-                      if (instantCheck && !isChecked) checkCurrent();
-                      else if (!isLast) setCurrentIndex((i) => i + 1);
-                    }}
-                    placeholder={
-                      currentQuestion.answerFormat === 'english-word'
-                        ? 'Ví dụ: Monday, September, odd...'
-                        : currentQuestion.answerFormat === 'full-equation'
-                        ? 'Ví dụ: 12 + 7 - 4 + 3 = 18'
-                        : currentQuestion.answerFormat === 'fraction'
-                        ? 'Ví dụ: 11/12'
-                        : exam.track === 'english'
-                        ? 'Gõ câu trả lời...'
-                        : 'Ví dụ: 36'
-                    }
-                    className={`w-full px-4 py-3 rounded-2xl border-2 focus:outline-none text-xl font-bold text-slate-800 ${
-                      isChecked
-                        ? isCurrentCorrect
-                          ? 'border-emerald-500 bg-emerald-50'
-                          : 'border-rose-400 bg-rose-50'
-                        : 'border-slate-200 focus:border-emerald-500'
-                    }`}
-                  />
-                  {currentQuestion.unitHint && (
-                    <span className="px-3 py-3 rounded-2xl bg-slate-100 text-slate-600 text-sm font-bold whitespace-nowrap">
-                      {currentQuestion.unitHint}
-                    </span>
+                <>
+                  <div className="flex items-end gap-3 max-w-md">
+                    <input
+                      type="text"
+                      aria-label="Câu trả lời"
+                      autoComplete="off"
+                      autoCapitalize="off"
+                      spellCheck={false}
+                      inputMode={usePad ? 'none' : undefined}
+                      value={currentAnswer}
+                      readOnly={isChecked}
+                      onChange={(e) => setTyped(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key !== 'Enter') return;
+                        if (instantCheck && !isChecked) checkCurrent();
+                        else if (isChecked || !isLast) goNext();
+                      }}
+                      placeholder={
+                        currentQuestion.answerFormat === 'english-word'
+                          ? 'Monday, odd...'
+                          : currentQuestion.answerFormat === 'full-equation'
+                          ? '12 + 7 - 4 + 3 = 18'
+                          : currentQuestion.answerFormat === 'fraction'
+                          ? '11/12'
+                          : '...'
+                      }
+                      className={`lined-paper w-full h-[68px] px-4 rounded-xl border-2 focus:outline-none font-hand text-4xl placeholder:text-slate-300 ${
+                        isChecked
+                          ? isCurrentCorrect
+                            ? 'border-leaf text-leaf-dark'
+                            : 'border-pen text-pen'
+                          : 'border-line text-sky-dark focus:border-sky'
+                      }`}
+                    />
+                    {currentQuestion.unitHint && (
+                      <span className="pb-3 font-hand text-2xl text-slate-600 whitespace-nowrap">{currentQuestion.unitHint}</span>
+                    )}
+                    {instantCheck && !isDrill && !isChecked && (
+                      <button
+                        type="button"
+                        disabled={!currentAnswer.trim()}
+                        onClick={checkCurrent}
+                        className="btn3d btn3d-sun px-4 h-14 font-display font-bold whitespace-nowrap"
+                      >
+                        Kiểm tra
+                      </button>
+                    )}
+                  </div>
+                  {usePad && !isChecked && (
+                    <NumberPad value={currentAnswer} onChange={setTyped} extraKey={currentQuestion.answerFormat === 'fraction' || currentQuestion.correctAnswer?.includes('/') ? '/' : ','} />
                   )}
-                  {instantCheck && !isChecked && (
-                    <button
-                      type="button"
-                      disabled={!currentAnswer.trim()}
-                      onClick={checkCurrent}
-                      className="btn3d btn3d-sun px-4 py-3 font-display font-bold text-sm whitespace-nowrap"
-                    >
-                      Kiểm tra ✓
-                    </button>
-                  )}
-                </div>
+                </>
               )}
 
               {getAnswerRuleWarning(currentQuestion, currentAnswer) && (
                 <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700">
-                  ⚠ {getAnswerRuleWarning(currentQuestion, currentAnswer)}
+                  {getAnswerRuleWarning(currentQuestion, currentAnswer)}
                 </div>
               )}
 
-              <p className="text-xs text-slate-400">
-                {exam.isNationalSimulation
-                  ? 'Quy chế Vòng Quốc gia: Với đáp án số chỉ ghi số (không ghi đơn vị); Thứ/Tháng/Chẵn-Lẻ viết tiếng Anh đầy đủ; Câu điền dấu ghi cả phép tính.'
-                  : 'Mẹo: Chỉ cần nhập số hoặc từ ngắn gọn; số lớn viết liền (ví dụ 25000), số thập phân dùng dấu phẩy (ví dụ 3,5). Ấn Enter để đi tiếp.'}
-              </p>
+              {exam.isNationalSimulation ? (
+                <p className="text-sm text-slate-500">
+                  Quy chế Vòng Quốc gia: Với đáp án số chỉ ghi số (không ghi đơn vị); Thứ/Tháng/Chẵn-Lẻ viết tiếng Anh đầy đủ; Câu điền dấu ghi cả phép tính.
+                </p>
+              ) : (
+                !usePad && <p className="text-sm text-slate-500">Số thập phân dùng dấu phẩy, ví dụ 3,5. Ấn Enter để đi tiếp.</p>
+              )}
             </div>
           )}
 
           {/* Essay Input */}
           {currentQuestion.type === 'essay' && (
             <div className="mt-5 space-y-3">
-              <label className="block text-xs font-bold text-slate-500 uppercase">
-                Bài viết của bé (Tập làm văn):
+              <label className="block font-hand text-xl text-slate-500">
+                Bài viết của con:
               </label>
               <textarea
                 rows={6}
@@ -1120,82 +1154,153 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
             </div>
           )}
 
-          {isChecked && currentQuestion.type !== 'essay' && (
-            <div
-              ref={feedbackRef}
-              className={`mt-5 p-4 rounded-2xl border-2 animate-pop scroll-mb-28 ${
-                isCurrentCorrect ? 'bg-emerald-50 border-emerald-300' : 'bg-rose-50 border-rose-300'
-              }`}
-            >
-              <div className="flex items-center gap-2 font-display font-extrabold text-lg">
-                {isCurrentCorrect ? (
-                  <span className="text-emerald-700">🎉 Chính xác! +{currentQuestion.points} điểm</span>
-                ) : (
-                  <span className="text-rose-700">
-                    😅 Chưa đúng rồi! Đáp án đúng:{' '}
-                    <span className="underline">
-                      {currentQuestion.type === 'mcq' && currentQuestion.options
-                        ? `${String.fromCharCode(65 + Number(currentQuestion.correctAnswer))}. ${
-                            currentQuestion.options[Number(currentQuestion.correctAnswer)]
-                          }`
-                        : currentQuestion.correctAnswer}
-                    </span>
-                  </span>
-                )}
-              </div>
-              <p className="mt-1.5 text-sm text-slate-700">💡 {currentQuestion.explanationVi ?? currentQuestion.explanation}</p>
-              <button
-                type="button"
-                onClick={goNext}
-                className="btn3d btn3d-sky mt-3 inline-flex items-center gap-1.5 px-5 py-2.5 font-display font-bold"
-              >
-                {isLast ? 'Xem kết quả' : 'Câu tiếp theo'}
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </div>
-          )}
         </section>
       </main>
 
-      {/* Bottom Sticky Action Bar */}
-      <footer className="fixed bottom-0 inset-x-0 z-30 bg-white border-t-2 border-line pb-safe">
-        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
-          <button
-            type="button"
-            disabled={currentIndex === 0}
-            onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
-            className="btn3d btn3d-white inline-flex items-center gap-1.5 px-3 sm:px-4 py-2.5 font-display font-bold text-sm whitespace-nowrap"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span className="sm:hidden">Trước</span>
-            <span className="hidden sm:inline">Câu trước</span>
-          </button>
+      {/* Bottom bar: right/wrong panel, one main button in practice, or page turning in real papers */}
+      {showFeedback ? (
+        <footer
+          role="status"
+          className={`fixed bottom-0 inset-x-0 z-30 border-t-[3px] pb-safe ${isCurrentCorrect ? 'bg-[#dff3e8] border-leaf' : 'bg-[#fde8e8] border-pen'}`}
+        >
+          <div className="max-w-3xl mx-auto px-4 pt-3 pb-4">
+            <div className="flex gap-3">
+              <Mascot size={72} mood={isCurrentCorrect ? 'cheer' : 'think'} className="animate-pop -mt-1" />
+              <div className="flex-1 min-w-0 max-h-[34dvh] overflow-y-auto">
+                <p className={`font-display font-extrabold text-xl leading-tight ${isCurrentCorrect ? 'text-leaf-dark' : 'text-pen-dark'}`}>
+                  {isCurrentCorrect ? praiseFor(combo, currentQuestion.points) : 'Chưa đúng, mình cùng xem nhé'}
+                </p>
+                {!isCurrentCorrect && (
+                  <p className="mt-0.5 font-bold text-ink">
+                    Đáp án:{' '}
+                    {currentQuestion.type === 'mcq' && currentQuestion.options
+                      ? `${String.fromCharCode(65 + Number(currentQuestion.correctAnswer))}. ${currentQuestion.options[Number(currentQuestion.correctAnswer)]}`
+                      : currentQuestion.correctAnswer}
+                  </p>
+                )}
+                <p className="mt-1 text-[15px] leading-snug text-slate-700">{currentQuestion.explanationVi ?? currentQuestion.explanation}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              autoFocus={!touch}
+              onClick={goNext}
+              className={`btn3d ${isCurrentCorrect ? '' : 'btn3d-pen'} mt-3 w-full h-14 font-display font-extrabold text-lg`}
+            >
+              {(isDrill || isLast) && nextUnanswered() < 0 ? 'Xem kết quả' : 'Tiếp tục'}
+            </button>
+          </div>
+        </footer>
+      ) : isDrill ? (
+        <footer className="fixed bottom-0 inset-x-0 z-30 bg-paper border-t-2 border-line pb-safe">
+          <div className="max-w-3xl mx-auto px-4 pt-3 pb-4">
+            {currentQuestion.type === 'fill' && currentQuestion.answerFormat !== 'shape' && currentAnswer.trim() ? (
+              <button type="button" onClick={checkCurrent} className="btn3d w-full h-14 font-display font-extrabold text-lg">
+                Kiểm tra
+              </button>
+            ) : (
+              <button type="button" onClick={goNext} className="btn3d btn3d-white w-full h-14 font-display font-bold text-lg">
+                {currentQuestion.type === 'essay' && currentAnswer.trim() ? 'Tiếp tục' : nextUnanswered() < 0 ? 'Nộp bài' : 'Bỏ qua, làm sau'}
+              </button>
+            )}
+          </div>
+        </footer>
+      ) : (
+        <footer className="fixed bottom-0 inset-x-0 z-30 bg-paper border-t-2 border-line pb-safe">
+          <div className="max-w-3xl mx-auto px-4 pt-3 pb-4 flex items-center gap-3">
+            <button
+              type="button"
+              disabled={currentIndex === 0}
+              onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
+              aria-label="Câu trước"
+              className="btn3d btn3d-white w-14 h-13 shrink-0 flex items-center justify-center"
+            >
+              <ArrowLeft className="w-6 h-6" />
+            </button>
+            {!isLast && (
+              <button
+                type="button"
+                onClick={() => setCurrentIndex((i) => i + 1)}
+                className="btn3d btn3d-sky flex-1 h-13 inline-flex items-center justify-center gap-2 font-display font-bold text-lg"
+              >
+                Câu sau <ArrowRight className="w-5 h-5" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setShowSubmitConfirm(true)}
+              className={`btn3d ${isLast ? 'flex-1' : 'btn3d-white px-5'} h-13 inline-flex items-center justify-center gap-2 font-display font-bold text-base whitespace-nowrap`}
+            >
+              <Send className="w-4 h-4" /> Nộp bài
+            </button>
+          </div>
+        </footer>
+      )}
 
-          <button
-            type="button"
-            onClick={() => setShowSubmitConfirm(true)}
-            className="btn3d flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-6 py-2.5 font-display font-bold text-base whitespace-nowrap"
-          >
-            <Send className="w-4 h-4" />
-            Nộp bài
-          </button>
-
-          <button
-            type="button"
-            disabled={currentIndex >= activeQuestions.length - 1}
-            onClick={() => setCurrentIndex((i) => Math.min(activeQuestions.length - 1, i + 1))}
-            className="btn3d btn3d-white inline-flex items-center gap-1.5 px-3 sm:px-4 py-2.5 font-display font-bold text-sm whitespace-nowrap"
-          >
-            <span className="sm:hidden">Sau</span>
-            <span className="hidden sm:inline">Câu sau</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
+      {/* Options sheet */}
+      {showOptions && (
+        <div className="fixed inset-0 z-50 bg-slate-900/45 flex items-end sm:items-center justify-center sm:p-4" onClick={() => setShowOptions(false)}>
+          <div role="dialog" aria-label="Tuỳ chọn" className="sheet w-full max-w-md p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="font-display font-extrabold text-2xl text-ink">Tuỳ chọn</h2>
+                <p className="text-sm text-slate-500">{exam.title}</p>
+              </div>
+              <button type="button" onClick={() => setShowOptions(false)} aria-label="Đóng" className="w-11 h-11 -mr-2 -mt-1 rounded-xl flex items-center justify-center text-slate-500 hover:bg-slate-100 cursor-pointer">
+                <X className="w-6 h-6" />
+              </button>
+            </div>
+            <div className="mt-2 divide-y-2 divide-slate-100">
+              <OptionRow label="Chấm ngay" note="Chọn đáp án là biết đúng hay sai" on={instantCheck} onToggle={() => setInstantCheck((v) => !v)} />
+              <OptionRow
+                label="Âm thanh"
+                note="Tiếng báo đúng, sai"
+                on={soundOn}
+                onToggle={() => {
+                  setMuted(soundOn);
+                  setSoundOn(!soundOn);
+                }}
+              />
+              <OptionRow label="Tính giờ" note={practiceNoTimer ? 'Đang làm thoải mái' : `Còn ${formatTime(secondsLeft)}`} on={!practiceNoTimer} onToggle={() => setPracticeNoTimer((v) => !v)} />
+              {exam.isBilingual && (
+                <OptionRow label="Dịch tiếng Việt" note="Hiện bản dịch dưới câu hỏi" on={showBilingual} onToggle={() => setShowBilingual((v) => !v)} />
+              )}
+            </div>
+            {(exam.track === 'timo' && exam.isBilingual) || exam.isNationalSimulation ? (
+              <div className="mt-3 grid gap-3">
+                {exam.track === 'timo' && exam.isBilingual && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowOptions(false);
+                      setShowGlossary(true);
+                    }}
+                    className="btn3d btn3d-white h-12 inline-flex items-center justify-center gap-2 font-display font-bold"
+                  >
+                    <BookOpen className="w-5 h-5" /> Từ vựng Toán tiếng Anh
+                  </button>
+                )}
+                {exam.isNationalSimulation && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowOptions(false);
+                      setShowAnswerSheet(true);
+                    }}
+                    className="btn3d btn3d-white h-12 inline-flex items-center justify-center gap-2 font-display font-bold"
+                  >
+                    <ClipboardList className="w-5 h-5" /> Phiếu trả lời
+                  </button>
+                )}
+              </div>
+            ) : null}
+          </div>
         </div>
-      </footer>
+      )}
 
       {/* Answer Sheet Modal (25 questions grouped by 5 sections) */}
       {showAnswerSheet && (
-        <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-4">
           <div className="sheet max-w-2xl w-full p-5 sm:p-6 max-h-[85vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
               <div>
@@ -1236,7 +1341,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
                     }`}
                   >
                     <div className="min-w-0">
-                      <div className="text-[11px] font-bold text-slate-500">
+                      <div className="text-xs font-bold text-slate-500">
                         Câu {idx + 1} • {q.topicTag}
                       </div>
                       <div className="text-sm font-extrabold text-slate-800 truncate">
@@ -1244,7 +1349,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
                       </div>
                     </div>
                     {warn ? (
-                      <span className="text-[11px] font-bold text-rose-600 shrink-0">Sai quy chế</span>
+                      <span className="text-xs font-bold text-rose-600 shrink-0">Sai quy chế</span>
                     ) : val ? (
                       <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                     ) : null}
@@ -1258,7 +1363,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
 
       {/* TIMO Glossary Modal */}
       {showGlossary && (
-        <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-4">
           <div className="sheet max-w-md w-full p-5 max-h-[80vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-3">
               <h3 className="font-extrabold text-base text-slate-800">
@@ -1286,7 +1391,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
 
       {/* Submit Confirm Modal */}
       {showSubmitConfirm && (
-        <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-4">
           <div className="sheet max-w-sm w-full p-6">
             <div className="flex items-center gap-2.5 text-slate-800 mb-2">
               <AlertCircle className="w-6 h-6 text-emerald-600 shrink-0" />
@@ -1300,7 +1405,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
             <div className="flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setShowSubmitConfirm(false)}
+                onClick={resumeUnanswered}
                 className="px-4 py-2 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
               >
                 Làm tiếp
