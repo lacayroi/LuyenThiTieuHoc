@@ -35,7 +35,7 @@ const STORAGE_ATTEMPTS_KEY = 'timo_edu_attempts_v1';
 const STORAGE_LEARNER_KEY = 'timo_edu_learner_v1';
 
 const DEFAULT_PROFILE: StudentProfile = {
-  name: 'Vũ Đức Gia Khang',
+  name: 'Bé',
   grade: 2,
   textbook: 'kntt',
 };

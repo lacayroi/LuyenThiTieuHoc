@@ -25,7 +25,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     onSave({
-      name: name.trim() || 'Bé Chăm Học',
+      name: name.trim() || 'Bé',
       grade,
       textbook,
     });
