@@ -18,9 +18,8 @@ import { ProfileModal } from './components/ProfileModal';
 import { ExamRunner } from './components/ExamRunner';
 import { MockExamHub } from './components/MockExamHub';
 import { QuickPracticeHub, newQuickExam } from './components/QuickPracticeHub';
-import { percentOf, starsFor } from './utils/score';
 import { EMPTY_LEARNER, type ActivityKind, type LearnerState } from './types/learner';
-import { applyActivity, currentStreak, dateKey, reviewCard, xpForAttempt } from './utils/learner';
+import { applyActivity, currentStreak, dateKey, reviewCard, starsByPaper, xpForAttempt } from './utils/learner';
 import { analyzeAttempts, buildReviewPaper, fixedMistakeKeys, isReviewPaper } from './utils/mistakes';
 import { parseBrainId } from './data/brainBuilder';
 import { TodayHub, type HubTab } from './components/TodayHub';
@@ -148,7 +147,12 @@ export function App() {
   };
 
   const handleSaveAttempt = (attempt: ExamAttempt) => {
-    const wasCompleted = attemptsRef.current[attempt.examId]?.status === 'completed';
+    const previous = attemptsRef.current[attempt.examId];
+    const wasCompleted = previous?.status === 'completed';
+    if (previous && wasCompleted) {
+      // About to be overwritten (redo): remember the stars it had.
+      setLearner((prev) => ({ ...prev, bestStars: starsByPaper(prev, { [attempt.examId]: previous }) }));
+    }
     if (attempt.status === 'completed' && !wasCompleted) {
       record(parseBrainId(attempt.examId) ? 'brain' : 'practice', xpForAttempt(attempt.correctCount));
       if (activeExam && isReviewPaper(attempt.examId)) {
@@ -168,7 +172,7 @@ export function App() {
   const handleClearProgress = () => {
     setAttempts({});
     localStorage.removeItem(STORAGE_ATTEMPTS_KEY);
-    setLearner((prev) => ({ ...prev, resolvedMistakes: [] }));
+    setLearner((prev) => ({ ...prev, resolvedMistakes: [], bestStars: {} }));
   };
 
   const analysis = useMemo(() => analyzeAttempts(attempts, learner.resolvedMistakes), [attempts, learner.resolvedMistakes]);
@@ -189,6 +193,8 @@ export function App() {
     window.scrollTo({ top: 0 });
   };
 
+  const paperStars = useMemo(() => starsByPaper(learner, attempts), [learner.bestStars, attempts]);
+
   const filteredExams = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return ALL_EXAMS.filter((exam) => {
@@ -204,9 +210,9 @@ export function App() {
       }
 
       if (statusFilter === 'todo') {
-        if (attempts[exam.id]?.status === 'completed') return false;
+        if (exam.id in paperStars) return false;
       } else if (statusFilter === 'done') {
-        if (attempts[exam.id]?.status !== 'completed') return false;
+        if (!(exam.id in paperStars)) return false;
       }
 
       if (q) {
@@ -216,7 +222,7 @@ export function App() {
 
       return true;
     });
-  }, [selectedGrade, selectedTrack, selectedTextbook, statusFilter, searchQuery, attempts]);
+  }, [selectedGrade, selectedTrack, selectedTextbook, statusFilter, searchQuery, paperStars]);
 
   const sections = useMemo(() => {
     const isMoet = (e: ExamPaper) => e.track === 'moet-math' || e.track === 'moet-vietnamese';
@@ -259,13 +265,7 @@ export function App() {
     ].filter((s) => s.items.length > 0);
   }, [filteredExams]);
 
-  const stats = useMemo(() => {
-    const completed = Object.values(attempts).filter((a) => a.status === 'completed');
-    const stars = completed.reduce((sum, a) => sum + starsFor(percentOf(a.score, a.maxAutoScore)), 0);
-    const quickDone = completed.filter((a) => parseQuickId(a.examId)).length;
-    const examsDone = ALL_EXAMS.filter((e) => attempts[e.id]?.status === 'completed').length;
-    return { stars, quickDone, examsDone, totalExams: ALL_EXAMS.length };
-  }, [attempts]);
+  const totalStars = Object.values(paperStars).reduce((sum, n) => sum + n, 0);
   const streak = currentStreak(learner);
   const todayXp = learner.activity[dateKey()]?.xp ?? 0;
   const firstName = profile.name.trim().split(/\s+/).slice(-1)[0] || 'con';
@@ -362,7 +362,7 @@ export function App() {
               {streak.days}
             </span>
             <span className="flex items-center gap-1 px-1.5 text-sun-dark" title="Ngôi sao">
-              ⭐ {stats.stars}
+              ⭐ {totalStars}
             </span>
             <span className="flex items-center gap-1 px-1.5 text-sky" title="XP hôm nay">
               ⚡ {todayXp}
@@ -418,7 +418,14 @@ export function App() {
         )}
 
         {activeTab === 'thinking' && (
-          <ThinkingHub grade={profile.grade} attempts={attempts} onStart={setActiveExam} onBrowseTrack={browseTrack} record={record} />
+          <ThinkingHub grade={profile.grade} attempts={attempts} onStart={setActiveExam} onBrowseTrack={browseTrack} record={record}
+            rushBest={learner.gameBest[`rush-${profile.grade}`] ?? 0}
+            onRushFinish={(score) => {
+              if (score > 0) record('rush', Math.min(30, score));
+              const key = `rush-${profile.grade}`;
+              setLearner((prev) => ({ ...prev, gameBest: { ...prev.gameBest, [key]: Math.max(prev.gameBest[key] ?? 0, score) } }));
+            }}
+          />
         )}
 
         {activeTab === 'english' && (
@@ -594,7 +601,7 @@ export function App() {
                   <span className="w-11 h-11 shrink-0 rounded-xl bg-white/50 flex items-center justify-center text-2xl">⚡</span>
                   <span className="flex-1 min-w-0">
                     <span className="block font-display font-extrabold text-base text-amber-950 leading-tight">Luyện nhanh 10 câu</span>
-                    <span className="block text-xs text-amber-900">Toán & Tiếng Anh • biết kết quả ngay</span>
+                    <span className="block text-xs text-amber-900">Toán, Tiếng Việt, Tiếng Anh • biết kết quả ngay</span>
                   </span>
                   <ChevronRight className="w-5 h-5 shrink-0 text-amber-900" />
                 </button>
@@ -634,7 +641,7 @@ export function App() {
                   const isExpanded = Boolean(expandedSections[sec.id]);
                   const visibleItems = isExpanded ? sec.items : sec.items.slice(0, 4);
                   const hasMore = sec.items.length > 4;
-                  const done = sec.items.filter((e) => attempts[e.id]?.status === 'completed').length;
+                  const done = sec.items.filter((e) => e.id in paperStars).length;
 
                   return (
                     <section key={sec.id} className="space-y-3">
@@ -657,6 +664,7 @@ export function App() {
                             key={exam.id}
                             exam={exam}
                             attempt={attempts[exam.id]}
+                            bestStars={paperStars[exam.id]}
                             onStart={(ex) => setActiveExam(ex)}
                           />
                         ))}

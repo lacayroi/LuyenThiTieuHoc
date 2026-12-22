@@ -1,8 +1,34 @@
 /** Tiny synthesized sound effects, so no audio files are needed (works offline). */
 
-function tone(steps: { f: number; t: number }[], duration: number, volume = 0.08, type: OscillatorType = 'sine') {
+const STORAGE_MUTE_KEY = 'timo_edu_muted_v1';
+
+let muted = (() => {
   try {
-    const ctx = new AudioContext();
+    return localStorage.getItem(STORAGE_MUTE_KEY) === '1';
+  } catch {
+    return false;
+  }
+})();
+
+export const isMuted = () => muted;
+
+export function setMuted(next: boolean) {
+  muted = next;
+  try {
+    localStorage.setItem(STORAGE_MUTE_KEY, next ? '1' : '0');
+  } catch {
+    // ignore storage errors
+  }
+}
+
+/** One shared context: iOS allows only a few, and it must be resumed after a tap. */
+let ctx: AudioContext | null = null;
+
+function tone(steps: { f: number; t: number }[], duration: number, volume = 0.08, type: OscillatorType = 'sine') {
+  if (muted) return;
+  try {
+    ctx ??= new AudioContext();
+    if (ctx.state === 'suspended') void ctx.resume();
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = type;
@@ -12,7 +38,6 @@ function tone(steps: { f: number; t: number }[], duration: number, volume = 0.08
     osc.connect(gain).connect(ctx.destination);
     osc.start();
     osc.stop(ctx.currentTime + duration);
-    osc.onended = () => void ctx.close();
   } catch {
     // audio not available
   }

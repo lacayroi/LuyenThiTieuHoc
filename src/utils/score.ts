@@ -34,6 +34,34 @@ export function cheerFor(pct: number): { emoji: string; title: string; message: 
   return { emoji: '💪', title: 'Cố lên nào!', message: 'Đọc kỹ lời giải rồi làm lại câu sai, con sẽ tiến bộ nhanh thôi!' };
 }
 
+const VIETNAMESE_CHARS = /[ăâđêôơưàáạảãầấậẩẫằắặẳẵèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i;
+
+function findVoice(lang: string) {
+  return window.speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith(lang));
+}
+
+/** Whether this device can read the text aloud (many computers have no Vietnamese voice). */
+export function canReadAloud(text: string): boolean {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return false;
+  return !VIETNAMESE_CHARS.test(text) || Boolean(findVoice('vi'));
+}
+
+/** Reads a question aloud in the language it is written in. */
+export function readAloud(text: string) {
+  const clean = text.replace(/\p{Extended_Pictographic}/gu, '');
+  if (!VIETNAMESE_CHARS.test(clean)) {
+    speakEnglish(clean);
+    return;
+  }
+  const u = new SpeechSynthesisUtterance(clean.replace(/×/g, ' nhân ').replace(/−/g, ' trừ ').replace(/ : /g, ' chia '));
+  u.lang = 'vi-VN';
+  u.rate = 0.9;
+  const voice = findVoice('vi');
+  if (voice) u.voice = voice;
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.speak(u);
+}
+
 /** Reads English text aloud with the browser / OS speech engine. */
 export function speakEnglish(text: string): boolean {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return false;
@@ -42,7 +70,7 @@ export function speakEnglish(text: string): boolean {
   const u = new SpeechSynthesisUtterance(text);
   u.lang = 'en-US';
   u.rate = 0.85;
-  const voice = synth.getVoices().find((v) => v.lang.toLowerCase().startsWith('en'));
+  const voice = findVoice('en');
   if (voice) u.voice = voice;
   synth.speak(u);
   return true;

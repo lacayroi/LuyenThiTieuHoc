@@ -1,6 +1,6 @@
 import type { ExamAttempt } from '../types/exam';
 import type { ActivityKind, LearnerState, VocabCard } from '../types/learner';
-import { percentOf } from './score';
+import { percentOf, starsFor } from './score';
 
 /** Local calendar date as yyyy-mm-dd (not UTC, so "today" matches the child's clock). */
 export function dateKey(d: Date = new Date()): string {
@@ -73,6 +73,17 @@ export function lastDays(state: LearnerState, n = 7): { key: string; label: stri
 
 export function todayCount(state: LearnerState, kind: ActivityKind): number {
   return state.activity[dateKey()]?.counts[kind] ?? 0;
+}
+
+/** Stars per finished paper: the best ever earned, also while the paper is being redone. */
+export function starsByPaper(state: LearnerState, attempts: Record<string, ExamAttempt>): Record<string, number> {
+  const stars = { ...state.bestStars };
+  for (const a of Object.values(attempts)) {
+    if (a.status === 'completed') {
+      stars[a.examId] = Math.max(stars[a.examId] ?? 0, starsFor(percentOf(a.score, a.maxAutoScore)));
+    }
+  }
+  return stars;
 }
 
 /** XP for finishing a paper: 10 per right answer + 10 for finishing. */

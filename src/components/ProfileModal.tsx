@@ -20,6 +20,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   const [grade, setGrade] = useState<Grade>(profile.grade);
   const [textbook, setTextbook] = useState<TextbookSeries>(profile.textbook);
 
+  const [confirmClear, setConfirmClear] = useState(false);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     onSave({
@@ -125,12 +127,18 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             <button
               type="button"
               onClick={() => {
+                if (!confirmClear) {
+                  setConfirmClear(true);
+                  return;
+                }
                 onClearProgress();
                 onClose();
               }}
-              className="text-xs font-semibold text-rose-600 hover:text-rose-700 underline cursor-pointer"
+              className={`text-left text-xs font-semibold cursor-pointer ${
+                confirmClear ? 'rounded-xl bg-pen text-white px-3 py-2' : 'text-rose-600 hover:text-rose-700 underline'
+              }`}
             >
-              Xóa lịch sử làm bài
+              {confirmClear ? 'Bấm lần nữa để xóa hết điểm và sao' : 'Xóa lịch sử làm bài'}
             </button>
             <div className="flex gap-2">
               <button
@@ -144,7 +152,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 type="submit"
                 className="px-5 py-2.5 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm cursor-pointer"
               >
-                Lưu cấu hình
+                Lưu
               </button>
             </div>
           </div>

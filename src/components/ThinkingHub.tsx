@@ -8,6 +8,7 @@ import { percentOf, starsFor } from '../utils/score';
 import { Stars } from './ExamCard';
 import { Sudoku } from './games/Sudoku';
 import { TargetNumber } from './games/TargetNumber';
+import { MathRush } from './games/MathRush';
 
 interface ThinkingHubProps {
   grade: Grade;
@@ -15,9 +16,13 @@ interface ThinkingHubProps {
   onStart: (exam: ExamPaper) => void;
   onBrowseTrack: (track: ExamTrack) => void;
   record: RecordActivity;
+  rushBest: number;
+  onRushFinish: (score: number) => void;
 }
 
-type Game = 'sudoku' | 'target' | null;
+type Game = 'sudoku' | 'target' | 'rush' | null;
+
+const GAME_TITLES = { sudoku: 'Sudoku mini', target: 'Tìm đích số', rush: 'Đua tính nhanh' };
 
 const POLYA = [
   { emoji: '👀', title: 'Đọc kỹ', desc: 'Đề cho gì? Hỏi gì? Gạch chân số và từ khoá.' },
@@ -26,7 +31,7 @@ const POLYA = [
   { emoji: '✅', title: 'Kiểm tra', desc: 'Thay đáp án vào đề xem có đúng không.' },
 ];
 
-export function ThinkingHub({ grade, attempts, onStart, onBrowseTrack, record }: ThinkingHubProps) {
+export function ThinkingHub({ grade, attempts, onStart, onBrowseTrack, record, rushBest, onRushFinish }: ThinkingHubProps) {
   const [game, setGame] = useState<Game>(null);
   const today = dateKey();
   const todayId = makeBrainId(grade, daySeed(today));
@@ -50,10 +55,12 @@ export function ThinkingHub({ grade, attempts, onStart, onBrowseTrack, record }:
           <ArrowLeft className="w-4 h-4" /> Góc tư duy
         </button>
         <h2 className="font-display font-extrabold text-2xl text-slate-800">
-          {game === 'sudoku' ? '🧩 Sudoku mini' : '🎯 Tìm đích số'} • Lớp {grade}
+          {GAME_TITLES[game]} lớp {grade}
         </h2>
         {game === 'sudoku' ? (
           <Sudoku grade={grade} onSolved={() => record('sudoku', 30)} />
+        ) : game === 'rush' ? (
+          <MathRush grade={grade} best={rushBest} onFinish={onRushFinish} />
         ) : (
           <TargetNumber grade={grade} onSolved={() => record('target', 15)} />
         )}
@@ -118,6 +125,7 @@ export function ThinkingHub({ grade, attempts, onStart, onBrowseTrack, record }:
         {(
           [
             ['sudoku', '🍓', 'Sudoku mini', `Bảng ${grade <= 3 ? '4×4' : '6×6'} bằng số hoặc hình trái cây. Rèn suy luận loại trừ.`, '+30 XP', '#2d5a47', '#e3efe8'],
+            ['rush', '🚀', 'Đua tính nhanh', `Tính nhẩm trong 60 giây.${rushBest ? ` Kỷ lục của con: ${rushBest} phép.` : ''}`, '+1 XP mỗi phép', '#3d63dd', '#e6ecfc'],
             ['target', '🎯', 'Tìm đích số', 'Ghép các số bằng phép tính để ra số đích. Tính nhẩm linh hoạt.', '+15 XP', '#e5484d', '#fde8e8'],
           ] as const
         ).map(([key, emoji, title, desc, xp, color, tint]) => (

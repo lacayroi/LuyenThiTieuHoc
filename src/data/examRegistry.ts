@@ -44,11 +44,15 @@ export function isQuestionCorrect(question: Question, userAnswer: string | undef
 
   const normalizedUser = normalizeAnswer(userAnswer);
   const compactUser = normalizedUser.replace(/\s+/g, '');
+  // "25.000" or "25 000" is how pupils are taught to write 25000.
+  const groupedUser = /^\d{1,3}([. ]\d{3})+$/.test(userAnswer.trim())
+    ? userAnswer.trim().replace(/[. ]/g, '')
+    : null;
 
   const candidates = [question.correctAnswer, ...(question.acceptedAnswers ?? [])];
   return candidates.some((cand) => {
     const normCand = normalizeAnswer(cand);
-    return normalizedUser === normCand || compactUser === normCand.replace(/\s+/g, '');
+    return groupedUser === normCand || normalizedUser === normCand || compactUser === normCand.replace(/\s+/g, '');
   });
 }
 

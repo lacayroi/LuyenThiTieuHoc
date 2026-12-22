@@ -21,6 +21,9 @@ interface MockExamHubProps {
 
 const GRADES: Grade[] = [2, 3, 4, 5];
 
+/** The 2026 round was on 06/12/2026; its schedule is only useful until that day is over. */
+const EXAM_DAY_OVER = Date.now() >= new Date(2026, 11, 7).getTime();
+
 /** Public study sites that collect TIMO papers of earlier years (third-party, opened in a new tab). */
 const PAST_PAPER_LINKS: Record<Grade, { label: string; url: string }[]> = {
   2: [
@@ -126,9 +129,10 @@ export function MockExamHub({ profile, attempts, onStart }: MockExamHubProps) {
           THI MÔ PHỎNG VÒNG QUỐC GIA TIMO 2026–2027
         </div>
         <h2 className="font-extrabold text-base sm:text-lg text-slate-800">
-          Thí sinh: {profile.name} • SBD: <span className="text-sky-700">T907057</span>
+          Thí sinh: {profile.name}
+          {!EXAM_DAY_OVER && <> • SBD: <span className="text-sky-700">T907057</span></>}
         </h2>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+        {!EXAM_DAY_OVER && <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
           <span className="inline-flex items-center gap-1 font-semibold">
             <CalendarClock className="w-3.5 h-3.5 text-emerald-600" />
             Chủ Nhật 06/12/2026 (13h30 có mặt • 14h30–16h00 thi 90 phút)
@@ -137,7 +141,7 @@ export function MockExamHub({ profile, attempts, onStart }: MockExamHubProps) {
             <MapPin className="w-3.5 h-3.5 text-rose-500" />
             Phòng 14 • Hệ Thống GD Alpha (Geleximco, Lê Trọng Tấn, Tây Mỗ, HN)
           </span>
-        </div>
+        </div>}
       </div>
 
       {/* Grade tabs + progress */}
@@ -259,7 +263,7 @@ export function MockExamHub({ profile, attempts, onStart }: MockExamHubProps) {
           • Số chỉ ghi số (không ghi đơn vị); Thứ/Tháng/Chẵn-Lẻ viết tiếng Anh đầy đủ (Monday, even...); Điền dấu phải viết cả phép tính.
         </div>
         <div className="bg-white/80 rounded-xl p-2.5 border border-sky-100">
-          <strong className="text-sky-900 block mb-0.5">Chuẩn bị ngày thi 06/12/2026:</strong>
+          <strong className="text-sky-900 block mb-0.5">Chuẩn bị ngày thi{EXAM_DAY_OVER ? '' : ' 06/12/2026'}:</strong>
           • Mang: Bản in Thẻ dự thi, bút bi/mực/chì, thước kẻ, compa, tẩy.<br />
           • Tuyệt đối KHÔNG mang điện thoại, máy tính cầm tay (Casio/Vinacal).
         </div>

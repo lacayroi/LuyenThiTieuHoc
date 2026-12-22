@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Zap } from 'lucide-react';
 import { generateQuickPractice } from '../data/examRegistry';
-import { makeQuickId, parseQuickId, type QuickSubject } from '../data/quickPracticeBuilder';
+import { QUICK_NAMES, makeQuickId, parseQuickId, type QuickSubject } from '../data/quickPracticeBuilder';
 import type { ExamAttempt, ExamPaper, Grade } from '../types/exam';
 import { percentOf, scale10, starsFor } from '../utils/score';
 import { Stars } from './ExamCard';
@@ -19,6 +19,13 @@ const SUBJECTS: { key: QuickSubject; emoji: string; title: string; desc: string;
     title: 'Toán',
     desc: 'Tính nhẩm, đặt tính, toán có lời văn — mỗi lần một đề mới!',
     gradient: 'btn3d-sun',
+  },
+  {
+    key: 'vi',
+    emoji: '📖',
+    title: 'Tiếng Việt',
+    desc: 'Chính tả, từ loại, từ trái nghĩa, thành ngữ.',
+    gradient: 'btn3d-pen',
   },
   {
     key: 'en',
@@ -127,7 +134,7 @@ export function QuickPracticeHub({ defaultGrade, attempts, onStart }: QuickPract
                   className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-2xl bg-slate-50 hover:bg-sky-50 border border-slate-100 text-left cursor-pointer"
                 >
                   <span className="text-sm font-bold text-slate-700">
-                    {parsed!.subject === 'math' ? '🔢 Toán' : '🔤 Tiếng Anh'} • Đề #{parsed!.seed}
+                    {QUICK_NAMES[parsed!.subject]} • Đề #{parsed!.seed}
                   </span>
                   {done ? (
                     <span className="flex items-center gap-2">

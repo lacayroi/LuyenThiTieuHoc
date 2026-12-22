@@ -7,6 +7,8 @@ import { percentOf, scoreDisplay, starsFor } from '../utils/score';
 interface ExamCardProps {
   exam: ExamPaper;
   attempt?: ExamAttempt;
+  /** Most stars ever earned; still shown while the paper is being redone */
+  bestStars?: number;
   onStart: (exam: ExamPaper) => void;
 }
 
@@ -31,7 +33,7 @@ export function Stars({ count, className = '' }: { count: number; className?: st
   );
 }
 
-export const ExamCard: React.FC<ExamCardProps> = ({ exam, attempt, onStart }) => {
+export const ExamCard: React.FC<ExamCardProps> = ({ exam, attempt, bestStars = 0, onStart }) => {
   const style = TRACK_STYLE[exam.track];
 
   const renderStatus = () => {
@@ -43,15 +45,18 @@ export const ExamCard: React.FC<ExamCardProps> = ({ exam, attempt, onStart }) =>
     if (attempt.status === 'in-progress') {
       const answeredCount = Object.values(attempt.answers).filter((v) => v.trim() !== '').length;
       return (
-        <span className="font-hand text-lg text-sun-dark whitespace-nowrap">
-          đang làm {answeredCount}/{exam.questions.length}
+        <span className="flex sm:flex-col items-center sm:items-end gap-1.5 sm:gap-0.5">
+          {bestStars > 0 && <Stars count={bestStars} className="text-sm" />}
+          <span className="font-hand text-lg text-sun-dark whitespace-nowrap">
+            đang làm {answeredCount}/{exam.questions.length}
+          </span>
         </span>
       );
     }
     const pct = percentOf(attempt.score, attempt.maxAutoScore);
     return (
       <span className="flex sm:flex-col items-center sm:items-end gap-1.5 sm:gap-0.5">
-        <Stars count={starsFor(pct)} className="text-sm" />
+        <Stars count={Math.max(bestStars, starsFor(pct))} className="text-sm" />
         {/* teacher's mark in red pen */}
         <span className="font-hand text-2xl leading-none text-pen -rotate-6 whitespace-nowrap">{scoreDisplay(exam, attempt)}</span>
       </span>

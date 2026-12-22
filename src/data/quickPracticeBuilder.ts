@@ -1,15 +1,19 @@
 import type { ExamPaper, Grade, Question } from '../types/exam';
+import { buildVietnamese } from './vietnamesePractice';
 
 /**
  * "Luyện nhanh": đề 10 câu sinh tự động, không giới hạn.
  * - Toán: sinh số ngẫu nhiên theo mạch kiến thức của từng lớp.
+ * - Tiếng Việt: chính tả, từ loại, từ trái/cùng nghĩa, thành ngữ (xem vietnamesePractice).
  * - Tiếng Anh: rút ngẫu nhiên từ ngân hàng đề Tiếng Anh của lớp đó và lớp dưới.
  * Cùng mã đề (seed) luôn tạo lại đúng bộ câu, nên đề đã làm có thể mở lại.
  */
 
-export type QuickSubject = 'math' | 'en';
+export type QuickSubject = 'math' | 'vi' | 'en';
 
-const QUICK_ID_RE = /^quick-(math|en)-p([2-5])-(\d+)$/;
+export const QUICK_NAMES: Record<QuickSubject, string> = { math: 'Toán', vi: 'Tiếng Việt', en: 'Tiếng Anh' };
+
+const QUICK_ID_RE = /^quick-(math|vi|en)-p([2-5])-(\d+)$/;
 
 export function makeQuickId(subject: QuickSubject, grade: Grade, seed: number): string {
   return `quick-${subject}-p${grade}-${seed}`;
@@ -295,15 +299,20 @@ export function buildQuickPractice(
   seed: number,
   source: ExamPaper[]
 ): ExamPaper | null {
-  const rand = mulberry32(seed * 7919 + grade * 31 + (subject === 'math' ? 1 : 2));
-  const questions = subject === 'math' ? buildMath(grade, seed, rand) : buildEnglish(grade, seed, rand, source);
+  const rand = mulberry32(seed * 7919 + grade * 31 + { math: 1, en: 2, vi: 3 }[subject]);
+  const questions =
+    subject === 'math'
+      ? buildMath(grade, seed, rand)
+      : subject === 'vi'
+      ? buildVietnamese(grade, seed, rand)
+      : buildEnglish(grade, seed, rand, source);
   if (questions.length === 0) return null;
   return {
     id: makeQuickId(subject, grade, seed),
-    title: `Luyện nhanh ${subject === 'math' ? 'Toán' : 'Tiếng Anh'} lớp ${grade} • #${seed}`,
+    title: `Luyện nhanh ${QUICK_NAMES[subject]} lớp ${grade} • #${seed}`,
     subtitle: '10 câu • chấm điểm ngay từng câu',
     grade,
-    track: subject === 'math' ? 'moet-math' : 'english',
+    track: ({ math: 'moet-math', vi: 'moet-vietnamese', en: 'english' } as const)[subject],
     term: 'practice',
     textbooks: ['kntt', 'ctst', 'cd'],
     durationMinutes: 15,
@@ -314,6 +323,8 @@ export function buildQuickPractice(
     curriculumNote:
       subject === 'math'
         ? `Đề 10 câu sinh tự động theo các mạch kiến thức Toán lớp ${grade}. Bấm "Tạo đề mới" để luyện tiếp không giới hạn.`
+        : subject === 'vi'
+        ? `Đề 10 câu chính tả, từ loại, nghĩa của từ và thành ngữ cho lớp ${grade}.`
         : `Đề 10 câu rút ngẫu nhiên từ ngân hàng Tiếng Anh lớp ${grade}${grade > 2 ? ` (kèm 3 câu ôn lớp ${grade - 1})` : ''}.`,
     questions,
   };

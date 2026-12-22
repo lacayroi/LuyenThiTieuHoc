@@ -24,7 +24,7 @@ import { getAnswerRuleWarning, isQuestionCorrect } from '../data/examRegistry';
 import { DiagramRenderer } from './DiagramRenderer';
 import { Celebration } from './Celebration';
 import { cheerFor, percentOf, scale10, speakEnglish, starsFor, usesRawPoints } from '../utils/score';
-import { playDing, playOops } from '../utils/sound';
+import { playDing, playOops, playWin } from '../utils/sound';
 
 function ListenButton({ text, big = false }: { text: string; big?: boolean }) {
   return (
@@ -106,6 +106,8 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
   const [showCelebration, setShowCelebration] = useState(false);
   /** How many hints of each question the child has opened */
   const [hintsShown, setHintsShown] = useState<Record<string, number>>({});
+  /** Guards against submitting twice (timer and button, or React running an effect twice) */
+  const submittedRef = useRef(false);
   const feedbackRef = useRef<HTMLDivElement>(null);
 
   // On small screens the right/wrong panel sits below the fold: bring it into view.
@@ -117,7 +119,8 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
   const [secondsLeft, setSecondsLeft] = useState<number>(() => {
     if (existingAttempt && existingAttempt.status === 'in-progress') {
       const savedAt = Date.parse(existingAttempt.updatedAt);
-      const elapsedSinceSave = !existingAttempt.practiceNoTimer && Number.isFinite(savedAt)
+      // Only the national-round simulation keeps counting while the child is away; other papers pause.
+      const elapsedSinceSave = exam.isNationalSimulation && !existingAttempt.practiceNoTimer && Number.isFinite(savedAt)
         ? Math.max(0, Math.floor((Date.now() - savedAt) / 1000))
         : 0;
       return Math.max(0, totalSeconds - existingAttempt.timeSpentSeconds - elapsedSinceSave);
@@ -207,8 +210,11 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
   };
 
   const finalizeSubmit = () => {
+    if (submittedRef.current) return;
+    submittedRef.current = true;
+    playWin();
     const res = evaluateResults(answers);
-    const timeSpent = practiceNoTimer ? 0 : Math.max(0, totalSeconds - secondsLeft);
+    const timeSpent = retryIds ? existingAttempt?.timeSpentSeconds ?? 0 : practiceNoTimer ? 0 : Math.max(0, totalSeconds - secondsLeft);
     onSaveAttempt({
       examId: exam.id,
       status: 'completed',
@@ -228,6 +234,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
   };
 
   const handleRestartAll = () => {
+    submittedRef.current = false;
     setAnswers({});
     setFlaggedIds([]);
     setRetryIds(null);
@@ -246,6 +253,10 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
       .filter((q) => q.type !== 'essay' && !isQuestionCorrect(q, answers[q.id]))
       .map((q) => q.id);
     if (wrongIds.length === 0) return;
+    submittedRef.current = false;
+    // Retrying is untimed: the clock may already be at zero, which would submit at once.
+    setSecondsLeft(totalSeconds);
+    setPracticeNoTimer(true);
     const nextAnswers = { ...answers };
     for (const id of wrongIds) {
       delete nextAnswers[id];
